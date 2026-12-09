@@ -452,6 +452,191 @@ test.describe('tarjeta de la parada', () => {
   });
 });
 
+test.describe('galería a pantalla completa', () => {
+  test('se abre desde la foto, pasa fotos sin tocar la URL y Esc la cierra', async ({
+    page,
+  }, testInfo) => {
+    const desktop = testInfo.project.name === 'escritorio';
+    // Al tamaño del diseño (Galeria), para la captura de referencia.
+    await page.setViewportSize(desktop ? { width: 1440, height: 900 } : { width: 390, height: 844 });
+    await openTrip(page, '?stop=thingvellir');
+    await expectMapPainted(page, 'bajo la galería');
+
+    const panel = page.getByRole('complementary', { name: 'Detalle de la parada' });
+    // En móvil la foto va en la hoja desplegada.
+    if (!desktop) await page.getByRole('button', { name: 'Desplegar el relato' }).click();
+    const fullscreen = panel.getByRole('button', { name: 'Ver las fotos a pantalla completa' });
+    const gallery = page.getByRole('dialog', { name: 'Fotos de Þingvellir' });
+    const counter = (n: number) => gallery.getByText(`Foto ${n} de 6`, { exact: true });
+    const thumbs = gallery.getByRole('button', { name: /^Foto \d+/ });
+    const previous = gallery.getByRole('button', { name: 'Foto anterior' });
+    const next = gallery.getByRole('button', { name: 'Foto siguiente' });
+
+    await expect(gallery).toBeHidden();
+    const url = page.url();
+    const historyLength = await page.evaluate(() => window.history.length);
+
+    const tripTitle = page.getByText('Islandia', { exact: true });
+    const attribution = page.locator('.maplibregl-ctrl-attrib');
+    await expect(tripTitle).toBeVisible();
+
+    await fullscreen.click();
+    await expect(gallery).toBeVisible();
+    // Detrás del velo solo queda el mapa, como en el diseño: sin placas, pero
+    // con su atribución.
+    await expect(page.locator('canvas.maplibregl-canvas')).toBeVisible();
+    await expect(tripTitle).toBeHidden();
+    await expect(attribution).toBeVisible();
+    await expect(gallery.getByRole('heading', { level: 1, name: 'Þingvellir' })).toBeVisible();
+    await expect(gallery.getByText('Círculo Dorado', { exact: true })).toBeVisible();
+    await expect(counter(1)).toBeVisible();
+    // El contador se anuncia al pasar de foto.
+    await expect(counter(1)).toHaveAttribute('aria-live', 'polite');
+    // La foto lleva `alt=""`: la describe el pie, con su fecha.
+    await expect(
+      gallery.getByRole('figure', { name: 'Camino al parque, con la montaña nevada de frente 30 abr 2026' }),
+    ).toBeVisible();
+    // Al abrirse, el foco entra en el diálogo por su primer control.
+    await expect(gallery.getByRole('button', { name: 'Volver al mapa' })).toBeFocused();
+    await expect(thumbs).toHaveCount(6);
+    await expect(thumbs.first()).toHaveAttribute('aria-current', 'true');
+
+    // Con la galería abierta las flechas pasan fotos, no paradas.
+    await page.keyboard.press('ArrowRight');
+    await expect(counter(2)).toBeVisible();
+    await expect(thumbs.nth(1)).toHaveAttribute('aria-current', 'true');
+    await expect(thumbs.first()).not.toHaveAttribute('aria-current');
+
+    // Las flechas laterales son solo de escritorio; en móvil, las miniaturas.
+    if (desktop) {
+      await next.click();
+    } else {
+      await expect(previous).toBeHidden();
+      await expect(next).toBeHidden();
+      await thumbs.nth(2).click();
+    }
+    await expect(counter(3)).toBeVisible();
+    await expect(thumbs.nth(2)).toHaveAttribute('aria-current', 'true');
+    await expect(
+      gallery.getByRole('figure', { name: /^La falla entre placas, con el lago y las montañas detrás/ }),
+    ).toBeVisible();
+    // Nada se sale de la ventana; la tira de miniaturas se desplaza por dentro.
+    for (const [nombre, locator] of Object.entries({
+      cabecera: gallery.locator('header'),
+      foto: gallery.locator('figure img'),
+      pie: gallery.locator('figcaption'),
+      miniaturas: thumbs.first().locator('..'),
+    })) {
+      const box = await boxOf(locator, nombre);
+      expect(box.x, `${nombre} se sale por la izquierda`).toBeGreaterThanOrEqual(0);
+      expect(box.y, `${nombre} se sale por arriba`).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, `${nombre} se sale por la derecha`).toBeLessThanOrEqual(
+        (page.viewportSize()?.width ?? 0) + 1,
+      );
+      expect(box.y + box.height, `${nombre} se sale por abajo`).toBeLessThanOrEqual(
+        (page.viewportSize()?.height ?? 0) + 1,
+      );
+    }
+    // Sin el ratón encima de «Foto siguiente», que saldría con su fondo de hover.
+    await page.mouse.move(0, 0);
+    await shoot(page, testInfo, 'ref-galeria');
+
+    // Sin dar la vuelta en los extremos.
+    await thumbs.first().click();
+    await page.keyboard.press('ArrowLeft');
+    await expect(counter(1)).toBeVisible();
+    await thumbs.last().click();
+    await page.keyboard.press('ArrowRight');
+    await expect(counter(6)).toBeVisible();
+    if (desktop) {
+      await expect(next).toHaveAttribute('aria-disabled', 'true');
+      // Desactivado con `aria-disabled`: Playwright no lo pulsa sin `force`.
+      await next.click({ force: true });
+      await expect(counter(6)).toBeVisible();
+      await previous.click();
+      await expect(counter(5)).toBeVisible();
+      await expect(next).not.toHaveAttribute('aria-disabled');
+      await thumbs.first().click();
+      await expect(previous).toHaveAttribute('aria-disabled', 'true');
+    }
+    await thumbs.nth(2).click();
+    await expect(counter(3)).toBeVisible();
+
+    // Pasar fotos no es navegar: ni URL ni historial.
+    expect(page.url()).toBe(url);
+    expect(await page.evaluate(() => window.history.length)).toBe(historyLength);
+
+    // Esc tiene un solo camino: el listener de App cierra la galería en el
+    // store y cancela la tecla, así que el navegador no pide cerrar el diálogo
+    // (`cancel`) y este se cierra una sola vez, desde el store.
+    const dialog = page.locator('dialog');
+    await dialog.evaluate((element) => {
+      for (const type of ['cancel', 'close']) {
+        element.addEventListener(type, () => {
+          element.dataset.events = `${element.dataset.events ?? ''}${type};`;
+        });
+      }
+    });
+    await page.keyboard.press('Escape');
+    await expect(gallery).toBeHidden();
+    await expect(dialog).toHaveAttribute('data-events', 'close;');
+    // El diálogo devuelve el foco al botón que lo abrió, y las placas vuelven.
+    await expect(fullscreen).toBeFocused();
+    await expect(tripTitle).toBeVisible();
+    await expect(attribution).toBeVisible();
+    // La tarjeta se queda en la foto que se estaba viendo.
+    await expect(
+      panel.getByRole('figure', { name: 'La falla entre placas, con el lago y las montañas detrás' }),
+    ).toBeVisible();
+    expect(page.url()).toBe(url);
+    expect(await page.evaluate(() => window.history.length)).toBe(historyLength);
+
+    // Cerrada, las flechas vuelven a mover de parada.
+    await page.keyboard.press('ArrowRight');
+    await expect(page).toHaveURL(/\?stop=gullfoss$/);
+  });
+
+  test('en móvil la miniatura activa se ve siempre, y apaisado sigue siendo móvil', async ({
+    page,
+  }) => {
+    test.skip(test.info().project.name !== 'movil', 'la tira solo se desplaza en móvil');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openTrip(page, '?stop=thingvellir');
+    await page.getByRole('button', { name: 'Desplegar el relato' }).click();
+    const fullscreen = page
+      .getByRole('complementary', { name: 'Detalle de la parada' })
+      .getByRole('button', { name: 'Ver las fotos a pantalla completa' });
+    const gallery = page.getByRole('dialog', { name: 'Fotos de Þingvellir' });
+    const last = gallery.getByRole('button', { name: /^Foto 6: / });
+
+    // Seis miniaturas no caben en 390 px: la sexta empieza fuera de la tira.
+    await fullscreen.click();
+    await expect(last).not.toBeInViewport();
+
+    // Con las flechas, la tira sigue a la foto.
+    for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+    await expect(gallery.getByText('Foto 6 de 6', { exact: true })).toBeVisible();
+    await expect(last).toHaveAttribute('aria-current', 'true');
+    await expect(last).toBeInViewport({ ratio: 1 });
+
+    // Al volver a abrir, la tira es nueva y empieza en la activa.
+    await page.keyboard.press('Escape');
+    await expect(gallery).toBeHidden();
+    await fullscreen.click();
+    await expect(last).toBeInViewport({ ratio: 1 });
+
+    // Un móvil apaisado no tiene alto para la disposición de escritorio: sigue
+    // la de móvil, sin flechas laterales y con la foto a todo el ancho.
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(gallery.getByRole('button', { name: 'Foto siguiente' })).toBeHidden();
+    const photo = await boxOf(gallery.locator('figure img'), 'foto apaisada');
+    expect(photo.height, 'la foto apaisada no se queda en una miniatura').toBeGreaterThan(150);
+    const caption = await boxOf(gallery.locator('figcaption'), 'pie apaisado');
+    expect(caption.y + caption.height, 'el pie cabe').toBeLessThanOrEqual(390);
+    await expect(last).toBeInViewport({ ratio: 1 });
+  });
+});
+
 test.describe('escritorio estrecho', () => {
   test.skip(({ isMobile }) => isMobile === true, 'solo aplica a escritorio');
 

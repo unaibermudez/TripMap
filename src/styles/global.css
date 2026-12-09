@@ -24,8 +24,29 @@
   --breakpoint-wide: 71.25rem;
 }
 
+/* La disposición de escritorio de la galería (Galeria) solo cabe con alto: un
+   móvil apaisado (844×390) se quedaba con una foto de 160×90. Por debajo, la de
+   móvil. */
+@custom-variant gallery-wide {
+  @media (width >= 48rem) and (height >= 600px) {
+    @slot;
+  }
+}
+
 body {
   font-family: var(--font-sans);
+}
+
+/* Con la galería abierta, detrás del velo solo se ve el mapa, como en el
+   diseño: las placas, inertes de todos modos, se ocultan sin desmontarse (el
+   foco vuelve a una de ellas al cerrar). `data-gallery-open` lo pone la raíz de
+   la isla desde el store. La atribución se queda: el mapa sigue a la vista. */
+[data-gallery-open] {
+  visibility: hidden;
+}
+
+[data-gallery-open] :is(.maplibregl-canvas, .maplibregl-ctrl-attrib, dialog) {
+  visibility: visible;
 }
 
 /* En la capa base, para que un componente pueda moverlo con utilidades (el de

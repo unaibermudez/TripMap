@@ -49,6 +49,22 @@ export function photoLabel(index: number, photo: Pick<Photo, 'caption'>): string
   return photo.caption ? `${number}: ${photo.caption}` : number;
 }
 
+/** "Fotos de Þingvellir": el nombre de la galería a pantalla completa. */
+export function galleryLabel(stopName: string): string {
+  return `Fotos de ${stopName}`;
+}
+
+/** "Foto 3 de 6": el contador de la cabecera de la galería. */
+export function galleryCounter(index: number, total: number): string {
+  return `Foto ${index + 1} de ${total}`;
+}
+
+/** El nombre de una miniatura de la galería: "Foto 3: <pie>", o "Foto 3" sin pie. */
+export function galleryThumbLabel(index: number, photo: Pick<Photo, 'caption'>): string {
+  const number = `Foto ${index + 1}`;
+  return photo.caption ? `${number}: ${photo.caption}` : number;
+}
+
 /**
  * El texto alternativo de una foto. Con pie va vacío: la describe el
  * `figcaption` y, si no, el lector de pantalla lo leería dos veces.

@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { loadTrip } from '@/lib/loader';
 import {
   chipEyebrow,
+  galleryCounter,
+  galleryLabel,
+  galleryThumbLabel,
   legendDetail,
   photoAlt,
   photoLabel,
@@ -84,6 +87,26 @@ describe('photoLabel y photoAlt', () => {
 
   it('sin pie el alt dice de dónde es la foto', () => {
     expect(photoAlt({}, 'Kerið')).toBe('Foto de Kerið');
+  });
+});
+
+describe('textos de la galería', () => {
+  it('el nombre del diálogo dice de qué parada son las fotos', () => {
+    expect(galleryLabel('Þingvellir')).toBe('Fotos de Þingvellir');
+  });
+
+  it('el contador numera desde 1, sin ceros delante', () => {
+    expect(galleryCounter(0, 6)).toBe('Foto 1 de 6');
+    expect(galleryCounter(2, 6)).toBe('Foto 3 de 6');
+    expect(galleryCounter(11, 12)).toBe('Foto 12 de 12');
+  });
+
+  it('la miniatura lleva el número y, si lo hay, el pie', () => {
+    expect(galleryThumbLabel(2, { caption: 'La falla entre placas' })).toBe(
+      'Foto 3: La falla entre placas',
+    );
+    expect(galleryThumbLabel(0, {})).toBe('Foto 1');
+    expect(galleryThumbLabel(0, { caption: '' })).toBe('Foto 1');
   });
 });
 

@@ -399,3 +399,116 @@ Decisiones del autor:
   zoom de la vista general (paso 5). Los anillos de foco, comprobados a
   teclado: doble en la miniatura con foco, activa o no, frente al sencillo de
   la activa; por dentro y entero en «Siguiente» desactivado.
+
+### Paso 7
+
+- **Galería** (`Gallery.tsx`, nuevo): un `<dialog>` nativo, «Fotos de
+  <parada>», montado en `App` (sigue habiendo una sola isla). Un único efecto
+  hace de puente con el DOM, como en `MapView`: `showModal()` cuando
+  `isGalleryOpen` pasa a `true` y `close()` cuando pasa a `false`. En modal el
+  resto de la página queda inerte, el foco entra por «Volver al mapa» y, al
+  cerrar, el navegador lo devuelve al botón de pantalla completa. El contenido
+  solo existe con la galería abierta, así que las fotos no se descargan hasta
+  entonces (y el minimapa del paso 8 se creará y se quitará con él).
+- **Esc, un solo camino**: lo atiende el listener de teclado de `App`
+  (`keyAction` → `closeGallery`), que cancela la tecla; con la tecla cancelada
+  Chrome no pide cerrar el diálogo, así que no llega `cancel` y el diálogo se
+  cierra una sola vez, desde el store (lo comprueba el e2e contando eventos:
+  solo `close`). Para lo que sí llegue (el gesto de atrás de Android), `cancel`
+  se cancela y despacha `closeGallery`, y `close` pone el store al día si el
+  navegador no deja cancelarlo; `close` llega en una tarea aparte, así que no
+  hace nada si el diálogo ya se ha vuelto a abrir. `closeGallery` sin cambio no
+  avisa: nunca se notifica dos veces. La galería no trata las flechas: las
+  pasa el mismo listener a `nextPhoto`/`prevPhoto`.
+- **Escritorio, como Galeria**: velo `rgba(8,12,14,0.9)` como `::backdrop`;
+  cabecera a 96/24 con el capítulo en mono, en su color y en una línea, nombre
+  en un `h1` de Newsreader de 28 px y «Foto 3 de 6» (`aria-live="polite"`,
+  para que se anuncie al pasar de foto); «Volver al mapa» con aviso `Esc`
+  (`kbd` oculto al lector; el botón lleva `aria-keyshortcuts`); foto de margen
+  a margen (96 px) y entera, `object-contain`, sin el encuadre `focus` porque
+  no se recorta; «Foto anterior»/«Foto siguiente» de 48 px a media altura del
+  hueco de la foto, fuera del `figure`, con `aria-disabled` y la flecha apagada
+  en los extremos, sin dar la vuelta, como `StopNav`; pie con la fecha
+  (`<time>`, `formatDateRange`) en una fila de 56 px como mínimo, que siempre
+  está para que las miniaturas no salten; y miniaturas de 96×64
+  (`GalleryThumbs.tsx`, nuevo) con «Foto n: <pie>», `aria-current`, `setPhoto`
+  y su `focus`. La foto, el pie y su fecha son un `figure`, con `photoAlt` como
+  en la tarjeta. Las medidas salen de una columna flexible (24 + 48 + 24
+  arriba, 20 + 56 + 64 + 64 abajo), así que a 1440×900 la foto mide 1067×600 y
+  todo cae en el píxel del diseño; con otro alto crece o encoge la foto. En
+  escritorio estrecho (768–880 px) el pie puede ocupar tres líneas: la fila
+  crece, la foto encoge y un relleno de 12 px lo separa del anillo de la
+  miniatura activa.
+- **Solo el mapa detrás del velo**: con la galería abierta la raíz de la isla
+  lleva `data-gallery-open` (del store) y `global.css` oculta con
+  `visibility: hidden` todo menos el canvas del mapa, su atribución y el
+  diálogo: título, barra, tarjeta, raíl y leyenda, como en el diseño. No se
+  desmontan, así que el foco puede volver a la tarjeta al cerrar. La
+  atribución del basemap se queda a la vista (bajo el velo), porque el mapa
+  sigue viéndose; es la regla de CLAUDE.md.
+- **Minimapa**: no hay elemento vacío; queda el hueco. El pie y la tira se paran
+  a 288 px del borde derecho (240 del minimapa y dos márgenes), así que el paso
+  8 solo tiene que poner `GalleryMinimap` abajo a la derecha, a 24 px.
+- **Escritorio o móvil, por ancho y alto**: la disposición de escritorio va con
+  la variante `gallery-wide` (`@custom-variant` en `global.css`: 768 px de
+  ancho y 600 de alto), no con `md:`. Un móvil apaisado (844×390) tiene el
+  ancho de `md:` pero no el alto: con la de escritorio la foto se quedaba en
+  160×90; ahora usa la de móvil.
+- **Móvil, sin diseño**: pantalla completa en columna, con fondo opaco (con el
+  velo del 90 % el relato de la hoja se leía bajo el pie). Cabecera con el
+  capítulo encima y nombre de 24 px con el contador; «Volver al mapa» como
+  icono de 44 px (el texto, `sr-only`) y sin aviso de Esc. Foto y pie son un
+  bloque centrado en el hueco, con el pie justo debajo de la foto: la foto va a
+  todo el ancho y encoge si no cabe (la proporción, de `width`/`height` de los
+  datos, le reserva el sitio mientras carga). Debajo, miniaturas de 72×48 con
+  desplazamiento horizontal. Sin flechas laterales ni gesto de deslizar: las
+  fotos se pasan con las miniaturas o el teclado.
+- **La miniatura activa siempre a la vista**: en las dos tiras (galería y
+  tarjeta, que con siete fotos o más también se desplaza) la activa lleva un
+  `ref` estable, `revealThumb` (en `PhotoStrip.tsx`), que hace
+  `scrollIntoView({ block: 'nearest', inline: 'nearest' })` al cambiar de foto
+  o al montarse. Lo hace en el siguiente frame: la galería monta sus
+  miniaturas con el diálogo aún cerrado (sin caja que desplazar) y lo abre
+  justo después, en su efecto. Sin esa espera, al volver a abrir en la sexta
+  foto la tira se quedaba al principio (comprobado: el e2e falla).
+- **Desviaciones del diseño**: las miniaturas inactivas tienen el filo con la
+  opacidad ya aplicada (`white/[0.066]`) porque la opacidad va en la foto y no
+  en el botón, que apagaría el foco; el resultado es el mismo. Lo mismo en la
+  tira de la tarjeta (`white/[0.072]`, 0,12 × 0,6), que lo tenía entero. Allí
+  el filo de las inactivas sigue a 2 px, porque así está en Main (en Galeria va
+  pegado). El foco de las miniaturas es el de la tarjeta: anillo y, además,
+  otro por dentro. Hover de los botones con el «Encima» de Piezas (`#19242A` y
+  borde al 14 %).
+- **Funciones puras** con tests, en `panelText.ts`: `galleryLabel`,
+  `galleryCounter` y `galleryThumbLabel`.
+- **e2e** (`galería a pantalla completa`):
+  - En los dos tamaños del diseño: se abre desde la tarjeta (escritorio) y
+    desde la foto de la hoja desplegada (móvil); diálogo visible con su `h1`,
+    capítulo, «Foto 1 de 6» con `aria-live`, figura con su pie y fecha, foco en
+    «Volver al mapa» y seis miniaturas; detrás, el canvas del mapa visible y el
+    título oculto y la atribución a la vista; ArrowRight lleva a «Foto 2 de 6» con
+    `aria-current` en la segunda; «Foto siguiente» (escritorio) o la tercera
+    miniatura (móvil, donde no hay flechas laterales) llevan a la 3; nada se
+    sale de la ventana; los extremos no dan la vuelta y, en escritorio,
+    marcan `aria-disabled`; ni la URL ni el historial cambian; Esc cierra
+    (solo un `close`, ningún `cancel`), el foco vuelve al botón de pantalla
+    completa, las placas vuelven y la tarjeta se queda en la foto 3; y luego
+    ArrowRight vuelve a cambiar de parada.
+  - Solo en móvil: la sexta miniatura empieza fuera de la tira, entra entera
+    al llegar a la sexta foto con las flechas y sigue entera al cerrar y volver
+    a abrir; apaisado (844×390), sin flechas laterales, con la foto de más de
+    150 px de alto y el pie dentro de la ventana.
+  - Capturas nuevas `ref-galeria` a 1440×900 y 390×844.
+- **Validación**: typecheck, 298 tests y build en verde; e2e 26 en verde y 6
+  omitidos, sin errores de consola. Comparada píxel a píxel con Galeria, la
+  captura de escritorio coincide en cabecera, botones, foto, pie y miniaturas;
+  detrás del velo solo queda el mapa (con otro encuadre que el del diseño), y
+  falta el minimapa, que es el paso 8. A 768, 800 y 880 px de ancho el
+  capítulo cabe en una línea y el pie no toca las miniaturas.
+- **Ronda de validación**: pidió siete ajustes, todos aplicados: la miniatura
+  activa a la vista, el contador anunciado, el pie que desbordaba su fila en
+  escritorio estrecho, el capítulo partido en dos líneas, las placas detrás del
+  velo, el móvil apaisado con la disposición de escritorio y las flechas
+  dentro del `figure` (con el pie lejos de la foto en móvil). El de quitar el
+  hueco de 2 px al filo de las inactivas en la tarjeta no se aplicó: en Main
+  lo tienen.

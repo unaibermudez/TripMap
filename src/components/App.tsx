@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { BottomSheet } from '@/components/BottomSheet';
 import { ChaptersLegend } from '@/components/ChaptersLegend';
+import { Gallery } from '@/components/Gallery';
 import { MapView } from '@/components/MapView';
 import { StopPanel } from '@/components/StopPanel';
 import { Timeline } from '@/components/Timeline';
@@ -17,6 +18,7 @@ import { syncStoreWithUrl } from '@/lib/urlSync';
 export function App() {
   const isPanelOpen = useTripStore((state) => state.isPanelOpen);
   const isOverview = useTripStore((state) => state.isOverview);
+  const isGalleryOpen = useTripStore((state) => state.isGalleryOpen);
   // Altura de la hoja de móvil mientras se arrastra. Vive aquí, y no en la
   // hoja, porque la atribución del mapa la sigue a través de `--sheet-h`. Solo
   // al soltar pasa algo al store.
@@ -35,7 +37,9 @@ export function App() {
       if (action === null) return;
 
       state[action]();
-      // Si no, además de navegar se desplazaría la pista o la página entera.
+      // Si no, además de navegar se desplazaría la pista o la página entera. Con
+      // Esc, además, el navegador pediría cerrar el diálogo de la galería por su
+      // cuenta: así lo cierra solo el store (Gallery.tsx).
       event.preventDefault();
     };
 
@@ -47,6 +51,8 @@ export function App() {
   // salen de `@/lib/layout` como variables CSS, las mismas que usa la cámara.
   return (
     <div
+      // Oculta las placas tras la galería (global.css).
+      data-gallery-open={isGalleryOpen ? '' : undefined}
       className="relative h-full w-full overflow-hidden bg-basalt"
       style={layoutCssVars({ isOverview, isPanelOpen }, sheetDragHeight) as CSSProperties}
     >
@@ -57,6 +63,7 @@ export function App() {
         <StopPanel />
       </BottomSheet>
       {isOverview && <ChaptersLegend />}
+      <Gallery />
     </div>
   );
 }
