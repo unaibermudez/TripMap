@@ -1,4 +1,23 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { test as base, expect, type Page, type TestInfo } from '@playwright/test';
+
+/**
+ * Cada test falla si la consola ha dado algún error, aunque la página siga en
+ * pie: un 404 de glyphs o de una tesela no revienta nada, pero deja el mapa sin
+ * etiquetas o con huecos.
+ */
+const test = base.extend<{ consoleErrors: string[] }>({
+  consoleErrors: [
+    async ({ page }, use) => {
+      const errors: string[] = [];
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text());
+      });
+      await use(errors);
+      expect(errors, `errores de consola: ${errors.join(' | ')}`).toEqual([]);
+    },
+    { auto: true },
+  ],
+});
 
 /**
  * Un PNG de un color plano se comprime a unos pocos cientos de bytes; el mapa
@@ -54,12 +73,15 @@ async function expectNothingOverflows(page: Page): Promise<void> {
 
   // El `body` es `overflow-hidden`, así que un desbordamiento no se ve como
   // scroll de la página: hay que mirar caja por caja.
+  // El contenedor que desplaza la pista del slider lleva
+  // `data-testid="timeline-scroller"` (ChapterTrack.tsx).
   const scroll = await page.evaluate(() => {
-    const track = document.querySelector('section[aria-label="Línea de tiempo del viaje"] > div');
+    const scroller = document.querySelector('[data-testid="timeline-scroller"]');
     return {
       // La pista sí se desplaza en horizontal a propósito (§3.5); en vertical
-      // no, y si lo hiciera las etiquetas de las paradas quedarían cortadas.
-      timelineOverflowY: track === null ? null : track.scrollHeight - track.clientHeight,
+      // no, y si lo hiciera las marcas o el nombre quedarían cortados.
+      timelineOverflowY:
+        scroller === null ? null : scroller.scrollHeight - scroller.clientHeight,
     };
   });
   expect(scroll.timelineOverflowY).toBe(0);
@@ -107,23 +129,32 @@ test.describe('layout del viaje', () => {
     const timeline = page.getByRole('region', { name: 'Línea de tiempo del viaje' });
     const slider = timeline.getByRole('slider', { name: 'Parada actual' });
 
-    // El capítulo activo expande sus paradas con nombre y fecha (§3.5).
-    await expect(timeline.getByText('Aeropuerto de Keflavík')).toBeVisible();
-    await expect(timeline.getByText('Camping de Úthlíð')).toBeVisible();
+    const desktop = testInfo.project.name === 'escritorio';
+
+    // Las marcas son decorado: el único control de la pista es el slider (§3.5).
+    await expect(slider.getByRole('button')).toHaveCount(0);
+
+    // El slider dice qué parada es; en escritorio, además, se lee su nombre
+    // bajo la pista. En móvil la pista solo lleva puntos.
     await expect(slider).toHaveAttribute('aria-valuenow', '0');
+    await expect(slider).toHaveAttribute('aria-valuetext', 'Aeropuerto de Keflavík');
+    if (desktop) await expect(timeline.getByText('Aeropuerto de Keflavík')).toBeVisible();
 
     // Cruzar al segundo capítulo: se expande solo, sin estado aparte (§3.5).
     await page.getByRole('button', { name: /Siguiente/ }).click({ clickCount: 6 });
     await expect(slider).toHaveAttribute('aria-valuenow', '6');
+    await expect(slider).toHaveAttribute('aria-valuetext', 'Seljalandsfoss');
     await expect(page).toHaveURL(/\?stop=seljalandsfoss$/);
-    await expect(timeline.getByText('Glaciar Sólheimajökull')).toBeVisible();
+    if (desktop) await expect(timeline.getByText('Seljalandsfoss')).toBeVisible();
+    await expect(slider.getByRole('button')).toHaveCount(0);
+    await expect(timeline.getByRole('button', { name: 'Ir al capítulo Círculo Dorado' })).toBeVisible();
 
     await page.waitForTimeout(FLY_SETTLE_MS);
     await expectNothingOverflows(page);
     await shoot(page, testInfo, '02-segundo-capitulo');
 
-    // Recorte de la pista sola: es donde se ve si las etiquetas se leen y si el
-    // cursor tapa la marca de la parada activa en vez de duplicarla.
+    // Recorte del raíl solo: es donde se ve si los días y el nombre se leen y
+    // si las marcas se distinguen entre recorridas, actual y pendientes.
     await timeline.screenshot({ path: `e2e/screenshots/${testInfo.project.name}-04-timeline.png` });
   });
 });

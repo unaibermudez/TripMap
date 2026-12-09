@@ -3,6 +3,9 @@ import { loadTrip } from '@/lib/loader';
 import type { Trip } from '@/lib/schema';
 import {
   chapterSegments,
+  dayMarks,
+  labelAlign,
+  labelRoom,
   scrollLeftFor,
   stopCenterRatio,
   stopIndexAtRatio,
@@ -136,5 +139,72 @@ describe('scrollLeftFor', () => {
     // Con 800 de ancho y 100 de margen, el punto puede llegar hasta 700.
     expect(scrollLeftFor(700, 0, 800, 100)).toBeNull();
     expect(scrollLeftFor(750, 0, 800, 100)).toBe(50);
+  });
+});
+
+describe('dayMarks', () => {
+  const day = (dateStart: string) => ({ dateStart });
+
+  it('marca la primera parada de cada día', () => {
+    const stops = [day('2026-04-29'), day('2026-04-29'), day('2026-04-30'), day('2026-04-30')];
+
+    expect(dayMarks(stops, 1)).toEqual([
+      { localIndex: 0, label: '29 abr' },
+      { localIndex: 2, label: '30 abr' },
+    ]);
+  });
+
+  it('se salta el día que caería demasiado cerca del anterior mostrado', () => {
+    const stops = [day('2026-04-29'), day('2026-04-30'), day('2026-05-01'), day('2026-05-02')];
+
+    // Con dos franjas de hueco, el 30 y el 2 chocarían con la etiqueta previa.
+    expect(dayMarks(stops, 2).map((mark) => mark.localIndex)).toEqual([0, 2]);
+  });
+
+  it('mide el hueco desde la última etiqueta mostrada, no desde la omitida', () => {
+    const stops = [day('2026-04-29'), day('2026-04-30'), day('2026-05-01')];
+
+    expect(dayMarks(stops, 2).map((mark) => mark.localIndex)).toEqual([0, 2]);
+    expect(dayMarks(stops, 3).map((mark) => mark.localIndex)).toEqual([0]);
+  });
+
+  it('un día que vuelve tras otro distinto cuenta como día nuevo', () => {
+    // El orden es el del fichero, no el de las fechas.
+    const stops = [day('2026-04-29'), day('2026-04-30'), day('2026-04-29')];
+
+    expect(dayMarks(stops, 1).map((mark) => mark.label)).toEqual(['29 abr', '30 abr', '29 abr']);
+  });
+
+  it('sin paradas no hay etiquetas', () => {
+    expect(dayMarks([], 2)).toEqual([]);
+  });
+});
+
+describe('labelAlign', () => {
+  it('abre hacia dentro en los extremos y centra el resto', () => {
+    expect(labelAlign(0, 5)).toBe('start');
+    expect(labelAlign(2, 5)).toBe('center');
+    expect(labelAlign(4, 5)).toBe('end');
+  });
+
+  it('con una sola parada la centra', () => {
+    expect(labelAlign(0, 1)).toBe('center');
+  });
+});
+
+describe('labelRoom', () => {
+  it('en los extremos deja lo que queda hacia dentro', () => {
+    expect(labelRoom(0, 4)).toBe(0.875);
+    expect(labelRoom(3, 4)).toBe(0.875);
+  });
+
+  it('centrado, limita por el lado más cercano al borde', () => {
+    // La segunda de cinco está a 0.3: solo hay 0.3 a su izquierda.
+    expect(labelRoom(1, 5)).toBeCloseTo(0.6);
+    expect(labelRoom(2, 5)).toBeCloseTo(1);
+  });
+
+  it('con una sola parada tiene toda la pista', () => {
+    expect(labelRoom(0, 1)).toBe(1);
   });
 });

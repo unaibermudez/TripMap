@@ -124,3 +124,29 @@ Decisiones del autor:
   corregidos en una ronda. Queda sin hacer, a propósito, darle la vuelta a la
   etiqueta cuando la parada cae cerca de la tarjeta: con el padding de cámara
   del paso 5 no debería hacer falta.
+
+### Paso 4
+
+- **Raíl** con el estilo Basalto: placa oscura de 84 px en escritorio y 44 px
+  en móvil. En escritorio, el capítulo abierto muestra título y fechas
+  (`formatShortRange`); la pista lleva los días, la línea con el tramo
+  recorrido, una marca por parada y el nombre de la parada actual; a los lados,
+  los capítulos plegados son botones con un punto por parada. En móvil, título,
+  puntos y un botón «<capítulo> ›» al siguiente (y «‹» al anterior, que el
+  diseño no tenía).
+- **Accesibilidad**: las marcas dejan de ser botones. El único control
+  enfocable de la pista es el `slider` ARIA (`aria-valuetext` con el nombre de
+  la parada) y el arrastre y el click salen de él, para que 100 paradas no
+  llenen el tabulador. Se mantienen el hueco mínimo de 28 px, el scroll y
+  `scrollLeftFor`.
+- **Funciones puras** en `src/lib/timeline.ts`: `dayMarks`, `labelAlign` y
+  `labelRoom` (el hueco que le queda al nombre, que se recorta con puntos
+  suspensivos en vez de desbordar la pista). No se añadió `travelledRatio`:
+  `stopCenterRatio` ya da ese valor.
+- **e2e**: el chequeo de desborde apunta a `[data-testid="timeline-scroller"]`;
+  la timeline se comprueba por `aria-valuenow`/`aria-valuetext`, el nombre
+  visible en escritorio y la ausencia de botones dentro del slider; cada test
+  falla si hay errores de consola.
+- **Validación**: verde junto con el paso 3. La validación visual pidió bajar
+  1 px la línea, recuperar el −3 px de las etiquetas de día y que el nombre no
+  desborde; corregido en una ronda.

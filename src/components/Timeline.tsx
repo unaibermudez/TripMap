@@ -20,7 +20,7 @@ export function Timeline() {
   return (
     <section
       aria-label="Línea de tiempo del viaje"
-      className="flex min-h-[8.75rem] shrink-0 border-t border-neutral-200 bg-white"
+      className="flex h-11 shrink-0 overflow-hidden rounded-[3px] border border-hairline bg-[rgba(12,18,21,0.92)] md:h-[84px]"
     >
       {segments.map((segment, index) =>
         index === activeIndex ? (
@@ -30,6 +30,7 @@ export function Timeline() {
             key={segment.chapter.id}
             segment={segment}
             side={index < activeIndex ? 'past' : 'future'}
+            adjacent={Math.abs(index - activeIndex) === 1}
           />
         ),
       )}
