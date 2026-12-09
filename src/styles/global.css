@@ -1,3 +1,37 @@
 @import 'tailwindcss';
 /* Después de Tailwind: el preflight no debe pisar los controles del mapa. */
 @import 'maplibre-gl/dist/maplibre-gl.css';
+
+/* Las variables --font-schibsted, --font-newsreader y --font-plex-mono las
+   define el componente <Font> de Astro (astro.config.mjs). */
+@theme {
+  --font-sans: var(--font-schibsted), system-ui, sans-serif;
+  --font-serif: var(--font-newsreader), Georgia, serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+
+  --color-basalt: #0c1215;
+  --color-plate: #10171b;
+  --color-hairline: rgb(255 255 255 / 0.08);
+  --color-title: #f1f4f5;
+  --color-ui: #e6ecee;
+  --color-body: #b9c6ca;
+  --color-secondary: #a9b7bc;
+  --color-secondary-strong: #c5d0d4;
+  --color-muted: #8b9ca2;
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-title);
+  outline-offset: 2px;
+}
+
+/* Placa: la superficie de todos los controles y tarjetas sobre el mapa. */
+@utility plate {
+  background-color: rgb(12 18 21 / 0.9);
+  border: 1px solid var(--color-hairline);
+  border-radius: 3px;
+}

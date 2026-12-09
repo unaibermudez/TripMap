@@ -15,6 +15,7 @@ import type { Coords, Trip } from '@/lib/schema';
 /** Dos paradas y un único leg, para aislar el comportamiento por `mode`. */
 function makeSingleLegTrip(mode: 'plane' | 'train' | 'boat' | 'car'): Trip {
   return loadTrip({
+    title: 'Prueba',
     chapters: [
       { id: 'unico', title: 'Único', dateStart: '2023-01-01', dateEnd: '2023-01-31', color: '#c2410c' },
     ],
@@ -34,6 +35,7 @@ function makeSingleLegTrip(mode: 'plane' | 'train' | 'boat' | 'car'): Trip {
  */
 function makeTrip(): Trip {
   return loadTrip({
+    title: 'Prueba',
     chapters: [
       {
         id: 'norte',
@@ -154,6 +156,7 @@ describe('legGeometries — arco para avión, tren y barco (§2.9)', () => {
 
   it('falla si el arco cruza el antimeridiano, sin caer a ningún fallback silencioso', () => {
     const trip = loadTrip({
+      title: 'Prueba',
       chapters: [
         { id: 'unico', title: 'Único', dateStart: '2023-01-01', dateEnd: '2023-01-31', color: '#c2410c' },
       ],

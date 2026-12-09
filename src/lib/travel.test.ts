@@ -6,6 +6,7 @@ import { arrivalLeg, travelModeLabel } from '@/lib/travel';
 /** Tres paradas y dos legs: a →bus→ b →plane→ c. */
 function makeTrip(): Trip {
   return loadTrip({
+    title: 'Prueba',
     chapters: [
       { id: 'norte', title: 'Norte', dateStart: '2023-01-01', dateEnd: '2023-01-31', color: '#c2410c' },
     ],

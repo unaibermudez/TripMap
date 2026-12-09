@@ -7,7 +7,7 @@ export const chapters: TripInput['chapters'] = [
     subtitle: 'De Keflavík a Gullfoss, con noche en el camping',
     dateStart: '2026-04-29',
     dateEnd: '2026-05-01',
-    color: '#0284c7',
+    color: '#E2B35C',
   },
   {
     id: 'costa-sur',
@@ -15,6 +15,6 @@ export const chapters: TripInput['chapters'] = [
     subtitle: 'Cascadas y glaciares camino de Vík',
     dateStart: '2026-05-01',
     dateEnd: '2026-05-01',
-    color: '#7c3aed',
+    color: '#8EC9D6',
   },
 ];

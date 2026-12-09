@@ -58,6 +58,7 @@ export const chapterSchema = z
   });
 
 export const tripSchema = z.object({
+  title: z.string().min(1),
   stops: z.array(stopSchema).min(1),
   chapters: z.array(chapterSchema).min(1),
   legs: z.array(legSchema),

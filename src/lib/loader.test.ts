@@ -6,6 +6,7 @@ import { trip as fixture } from '@/data';
 /** Tres paradas en dos capítulos: el mínimo para probar todas las reglas. */
 function makeTrip(): TripInput {
   return {
+    title: 'Prueba',
     chapters: [
       {
         id: 'norte',
@@ -146,6 +147,13 @@ describe('loadTrip', () => {
 
     it('rechaza un viaje sin paradas', () => {
       expect(() => loadTrip({ ...makeTrip(), stops: [], legs: [] })).toThrow(/stops/);
+    });
+
+    it('rechaza un viaje sin título o con el título vacío', () => {
+      const untitled: Partial<TripInput> = makeTrip();
+      delete untitled.title;
+      expect(() => loadTrip(untitled)).toThrow(/title/);
+      expect(() => loadTrip({ ...makeTrip(), title: '' })).toThrow(/title/);
     });
   });
 

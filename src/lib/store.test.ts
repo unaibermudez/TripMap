@@ -11,6 +11,7 @@ import {
 function makeStore(): TripStore {
   return createTripStore(
     loadTrip({
+      title: 'Prueba',
       chapters: [
         { id: 'norte', title: 'Norte', dateStart: '2023-01-01', dateEnd: '2023-01-31', color: '#c2410c' },
         { id: 'sur', title: 'Sur', dateStart: '2023-02-01', dateEnd: '2023-02-28', color: '#0f766e' },
