@@ -1,6 +1,6 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { DEFAULT_BASEMAP_ID, type BasemapId } from '@/lib/basemap';
-import type { Chapter, Stop, Trip } from '@/lib/schema';
+import type { Chapter, Photo, Stop, Trip } from '@/lib/schema';
 
 export interface TripState {
   /** El viaje ya validado. Constante durante toda la vida del store. */
@@ -32,6 +32,7 @@ export interface TripState {
   togglePanel: () => void;
   showOverview: () => void;
   exitOverview: () => void;
+  openStory: () => void;
   setPhoto: (index: number) => void;
   nextPhoto: () => void;
   prevPhoto: () => void;
@@ -123,6 +124,14 @@ export function createTripStore(trip: Trip): TripStore {
     exitOverview: () => {
       if (get().isOverview) set({ isOverview: false });
     },
+    openStory: () => {
+      const { isOverview, isPanelOpen } = get();
+      if (!isOverview && isPanelOpen) return;
+      // Lo que pide la ficha de la vista general: volver a la parada con su
+      // relato a la vista. En móvil eso es desplegar la hoja; en escritorio la
+      // hoja no se mira y basta con salir de la vista general.
+      set({ isOverview: false, isPanelOpen: true });
+    },
 
     setPhoto: (index) => {
       const target = clampPhoto(get(), index);
@@ -154,6 +163,11 @@ export function selectCurrentStop(state: TripState): Stop {
   const stop = state.trip.stops[state.currentStopIndex];
   if (stop === undefined) invariant(`No hay parada en el índice ${state.currentStopIndex}.`);
   return stop;
+}
+
+/** La foto visible de la parada activa, o `null` si la parada no tiene fotos. */
+export function selectCurrentPhoto(state: TripState): Photo | null {
+  return selectCurrentStop(state).photos[state.photoIndex] ?? null;
 }
 
 /** El capítulo activo se deriva de la parada activa, no se guarda aparte (§3). */

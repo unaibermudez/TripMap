@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest';
+import { loadTrip } from '@/lib/loader';
+import {
+  chipEyebrow,
+  legendDetail,
+  photoAlt,
+  photoLabel,
+  stepTargets,
+  stopCounter,
+  stopEyebrow,
+} from '@/lib/panelText';
+import type { Trip } from '@/lib/schema';
+import { chapterSegments } from '@/lib/timeline';
+
+/** Tres paradas: dos en "norte" y una en "sur". */
+function makeTrip(): Trip {
+  return loadTrip({
+    title: 'Prueba',
+    chapters: [
+      { id: 'norte', title: 'Norte', dateStart: '2026-04-29', dateEnd: '2026-05-01', color: '#E2B35C' },
+      { id: 'sur', title: 'Sur', dateStart: '2026-05-01', dateEnd: '2026-05-01', color: '#8EC9D6' },
+    ],
+    stops: [
+      { id: 'a', name: 'Alfa', country: 'IS', coords: [0, 0], dateStart: '2026-04-29', chapterId: 'norte', title: 'A', body: '' },
+      { id: 'b', name: 'Beta', country: 'IS', coords: [1, 0], dateStart: '2026-04-30', dateEnd: '2026-05-01', chapterId: 'norte', title: 'B', body: '' },
+      { id: 'c', name: 'Gamma', country: 'IS', coords: [2, 0], dateStart: '2026-05-01', chapterId: 'sur', title: 'C', body: '' },
+    ],
+    legs: [
+      { fromStopId: 'a', toStopId: 'b', mode: 'car' },
+      { fromStopId: 'b', toStopId: 'c', mode: 'car' },
+    ],
+  });
+}
+
+describe('stopEyebrow', () => {
+  it('nombre y fecha corta', () => {
+    expect(stopEyebrow({ name: 'Cráter Kerið', dateStart: '2026-04-30' })).toBe('Cráter Kerið · 30 abr');
+  });
+
+  it('con un rango, sin repetir el mes', () => {
+    expect(stopEyebrow({ name: 'Úthlíð', dateStart: '2026-04-30', dateEnd: '2026-05-01' })).toBe(
+      'Úthlíð · 30 abr – 1 may',
+    );
+  });
+});
+
+describe('stopCounter y chipEyebrow', () => {
+  it('cuentan con ceros delante', () => {
+    expect(stopCounter(3, 9)).toBe('Parada 04 / 09');
+    expect(chipEyebrow('Círculo Dorado', 3, 9)).toBe('Círculo Dorado · 04 / 09');
+  });
+});
+
+describe('stepTargets', () => {
+  it('en medio, las dos vecinas', () => {
+    expect(stepTargets(makeTrip(), 1)).toEqual({
+      previous: { name: 'Alfa', exists: true },
+      next: { name: 'Gamma', exists: true },
+    });
+  });
+
+  it('en los extremos, el inicio y el fin del viaje, desactivados', () => {
+    const trip = makeTrip();
+    expect(stepTargets(trip, 0).previous).toEqual({ name: 'Inicio del viaje', exists: false });
+    expect(stepTargets(trip, 0).next).toEqual({ name: 'Beta', exists: true });
+    expect(stepTargets(trip, 2).next).toEqual({ name: 'Fin del viaje', exists: false });
+  });
+});
+
+describe('photoLabel y photoAlt', () => {
+  it('numera desde 1 y añade el pie', () => {
+    expect(photoLabel(0, { caption: 'El lago verde' })).toBe('Ver foto 1: El lago verde');
+    expect(photoLabel(5, { caption: 'El cráter' })).toBe('Ver foto 6: El cráter');
+  });
+
+  it('sin pie, solo el número', () => {
+    expect(photoLabel(2, {})).toBe('Ver foto 3');
+    expect(photoLabel(2, { caption: '' })).toBe('Ver foto 3');
+  });
+
+  it('con pie el alt va vacío: lo describe el figcaption', () => {
+    expect(photoAlt({ caption: 'El lago verde' }, 'Kerið')).toBe('');
+  });
+
+  it('sin pie el alt dice de dónde es la foto', () => {
+    expect(photoAlt({}, 'Kerið')).toBe('Foto de Kerið');
+  });
+});
+
+describe('legendDetail', () => {
+  it('fechas cortas del capítulo y número de paradas', () => {
+    const [norte, sur] = chapterSegments(makeTrip());
+    expect(norte && legendDetail(norte)).toBe('29 abr – 1 may · 2');
+    expect(sur && legendDetail(sur)).toBe('1 may · 1');
+  });
+});

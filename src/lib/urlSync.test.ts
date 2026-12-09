@@ -204,6 +204,8 @@ describe('estado que no es la parada', () => {
 
     store.getState().showOverview();
     store.getState().exitOverview();
+    store.getState().showOverview();
+    store.getState().openStory();
 
     expect(currentUrl()).toBe('/?stop=b');
     expect(window.history.length).toBe(length);

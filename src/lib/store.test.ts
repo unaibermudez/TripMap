@@ -3,6 +3,7 @@ import { loadTrip } from '@/lib/loader';
 import {
   createTripStore,
   selectCurrentChapter,
+  selectCurrentPhoto,
   selectCurrentStop,
   type TripStore,
 } from '@/lib/store';
@@ -379,6 +380,42 @@ describe('showOverview y exitOverview', () => {
   });
 });
 
+describe('openStory', () => {
+  it('sale de la vista general y despliega la hoja de una vez', () => {
+    const store = makeStore();
+    store.getState().showOverview();
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    store.getState().openStory();
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(store.getState().isOverview).toBe(false);
+    expect(store.getState().isPanelOpen).toBe(true);
+  });
+
+  it('no toca la parada activa ni la foto', () => {
+    const store = makeStore();
+    store.getState().setPhoto(1);
+    store.getState().showOverview();
+
+    store.getState().openStory();
+
+    expect(indexOf(store)).toBe(0);
+    expect(store.getState().photoIndex).toBe(1);
+  });
+
+  it('con el relato ya a la vista no avisa', () => {
+    const store = makeStore();
+    store.getState().togglePanel();
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    store.getState().openStory();
+    expect(listener).not.toHaveBeenCalled();
+  });
+});
+
 describe('setPhoto', () => {
   it('cambia la foto visible', () => {
     const store = makeStore();
@@ -575,5 +612,28 @@ describe('selectores derivados', () => {
 
     expect(selectCurrentStop(store.getState())).toBe(selectCurrentStop(store.getState()));
     expect(selectCurrentChapter(store.getState())).toBe(selectCurrentChapter(store.getState()));
+  });
+});
+
+describe('selectCurrentPhoto', () => {
+  it('es la foto visible de la parada activa', () => {
+    const store = makeStore();
+    expect(selectCurrentPhoto(store.getState())?.src).toBe('/f0.jpg');
+
+    store.getState().setPhoto(2);
+    expect(selectCurrentPhoto(store.getState())?.src).toBe('/f2.jpg');
+  });
+
+  it('vuelve a la primera al cambiar de parada', () => {
+    const store = makeStore();
+    store.getState().setPhoto(2);
+    store.getState().goToStop(2);
+    expect(selectCurrentPhoto(store.getState())?.src).toBe('/f0.jpg');
+  });
+
+  it('es null en una parada sin fotos', () => {
+    const store = makeStore();
+    store.getState().goToStop(1);
+    expect(selectCurrentPhoto(store.getState())).toBeNull();
   });
 });

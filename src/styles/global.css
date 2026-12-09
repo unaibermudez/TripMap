@@ -28,22 +28,34 @@ body {
   font-family: var(--font-sans);
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-title);
-  outline-offset: 2px;
+/* En la capa base, para que un componente pueda moverlo con utilidades (el de
+   las miniaturas, el de anterior/siguiente). */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-title);
+    outline-offset: 2px;
+  }
 }
 
-/* Placa: la superficie de todos los controles y tarjetas sobre el mapa. */
+/* Placa: la superficie de todos los controles y tarjetas sobre el mapa. La
+   opacidad sube un poco en la vista general (`--plate-alpha`, layout.ts). */
 @utility plate {
-  background-color: rgb(12 18 21 / 0.9);
+  background-color: rgb(12 18 21 / var(--plate-alpha, 0.9));
   border: 1px solid var(--color-hairline);
   border-radius: 3px;
 }
 
+/* Barras de desplazamiento finas en la tarjeta y la hoja, como en el diseño. */
+@utility thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.16) transparent;
+}
+
 /* Atribución del basemap: abajo a la izquierda, justo encima de la hoja en
    móvil y del raíl en escritorio. Las variables las pone la raíz de la isla
-   (`layoutCssVars`), así que se mueve con la hoja. Tiene que verse entera en
-   todos los estados (§2.3). */
+   (`layoutCssVars`), así que se mueve con la hoja. En escritorio se para antes
+   de la tarjeta o, en la vista general, de la leyenda. Tiene que verse entera
+   en todos los estados (§2.3). */
 .maplibregl-ctrl-bottom-left {
   left: var(--m-attrib-inset);
   right: var(--m-attrib-inset);
@@ -53,7 +65,7 @@ body {
 @media (width >= 48rem) {
   .maplibregl-ctrl-bottom-left {
     left: var(--margin);
-    right: var(--card-gutter);
+    right: var(--attrib-right);
     bottom: var(--attrib-bottom);
   }
 }
@@ -76,8 +88,10 @@ body {
   }
 }
 
+/* Subrayados, como en el diseño: MapLibre los deja sin subrayar. */
 .maplibregl-ctrl-attrib a {
   color: var(--color-ui);
+  text-decoration: underline;
 }
 
 .maplibregl-ctrl-attrib a:hover {

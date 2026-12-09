@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { BottomSheet } from '@/components/BottomSheet';
+import { ChaptersLegend } from '@/components/ChaptersLegend';
 import { MapView } from '@/components/MapView';
 import { StopPanel } from '@/components/StopPanel';
 import { Timeline } from '@/components/Timeline';
@@ -15,6 +16,7 @@ import { syncStoreWithUrl } from '@/lib/urlSync';
  */
 export function App() {
   const isPanelOpen = useTripStore((state) => state.isPanelOpen);
+  const isOverview = useTripStore((state) => state.isOverview);
   // Altura de la hoja de móvil mientras se arrastra. Vive aquí, y no en la
   // hoja, porque la atribución del mapa la sigue a través de `--sheet-h`. Solo
   // al soltar pasa algo al store.
@@ -46,7 +48,7 @@ export function App() {
   return (
     <div
       className="relative h-full w-full overflow-hidden bg-basalt"
-      style={layoutCssVars(isPanelOpen, sheetDragHeight) as CSSProperties}
+      style={layoutCssVars({ isOverview, isPanelOpen }, sheetDragHeight) as CSSProperties}
     >
       <MapView />
       <TripTitle />
@@ -54,6 +56,7 @@ export function App() {
         <Timeline />
         <StopPanel />
       </BottomSheet>
+      {isOverview && <ChaptersLegend />}
     </div>
   );
 }

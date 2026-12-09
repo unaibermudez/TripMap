@@ -50,8 +50,9 @@ export function MapControls({ onFocusStop, onShowOverview }: MapControlsProps) {
     <>
       <div
         // Bajo el título y solo con iconos hasta `wide`; desde ahí, en la fila
-        // del título, a la izquierda de la tarjeta.
-        className={`plate absolute top-[var(--toolbar-stack-top)] left-[var(--margin)] hidden h-[var(--toolbar-h)] items-stretch md:flex wide:top-[var(--margin)] wide:right-[var(--card-gutter)] wide:left-auto ${
+        // del título, a la izquierda de la tarjeta (en la vista general, que no
+        // tiene tarjeta, contra el margen derecho).
+        className={`plate absolute top-[var(--toolbar-stack-top)] left-[var(--margin)] hidden h-[var(--toolbar-h)] items-stretch md:flex wide:top-[var(--margin)] wide:right-[var(--plates-right)] wide:left-auto ${
           isOverview ? 'text-secondary-strong' : 'text-ui'
         }`}
       >

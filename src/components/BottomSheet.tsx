@@ -21,6 +21,16 @@ interface BottomSheetProps {
 }
 
 /**
+ * Abrir la hoja es abrir el relato: en la vista general, además, se sale de
+ * ella, igual que con la ficha.
+ */
+function setOpen(open: boolean) {
+  const state = tripStore.getState();
+  if (open) state.openStory();
+  else if (state.isPanelOpen) state.togglePanel();
+}
+
+/**
  * Hoja inferior de móvil con el raíl y la parada. Se despliega tocando el asa o
  * arrastrándola: mientras dura el arrastre la altura sigue al dedo y al soltar
  * encaja recogida o a media altura, que es lo único que va al store. Sin
@@ -68,9 +78,8 @@ export function BottomSheet({ dragHeight, onDragHeight, children }: BottomSheetP
 
     swallowClick.current = true;
     const height = current.startHeight - (event.clientY - current.startY);
-    const open = snapSheetOpen(height, window.innerHeight);
     onDragHeight(null);
-    if (open !== tripStore.getState().isPanelOpen) tripStore.getState().togglePanel();
+    setOpen(snapSheetOpen(height, window.innerHeight));
   };
 
   // El sistema se ha quedado el gesto (un scroll, una llamada): la hoja vuelve
@@ -87,7 +96,7 @@ export function BottomSheet({ dragHeight, onDragHeight, children }: BottomSheetP
       return;
     }
     swallowClick.current = false;
-    tripStore.getState().togglePanel();
+    setOpen(!tripStore.getState().isPanelOpen);
   };
 
   // En cuanto el arrastre pasa de la altura recogida se enseña el cuerpo, para

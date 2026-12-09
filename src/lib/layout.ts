@@ -18,19 +18,30 @@ export const WIDE_MIN_WIDTH = 1140;
 export const MARGIN = 24;
 export const CARD_WIDTH = 448;
 export const RAIL_HEIGHT = 84;
-export const TOOLBAR_HEIGHT = 44;
+/** 44 px de botones más el borde de la placa, que va por dentro de la caja. */
+export const TOOLBAR_HEIGHT = 46;
 /** Placa del título: rótulo, título de 36 px y fechas, medida en el navegador. */
 export const TITLE_PLATE_HEIGHT = 106;
 /** Hueco entre el título y la barra cuando esta va debajo. */
 export const TOOLBAR_STACK_GAP = 12;
-/** Ficha de la parada en la vista general (paso 6). */
-export const CHIP_WIDTH = 340;
 /**
- * Lo que tapa por la derecha la vista general. Hasta que el paso 6 cambie la
- * tarjeta por la ficha, la tarjeta sigue a la vista y hay que dejarle su hueco;
- * entonces pasará a ser `CHIP_WIDTH`.
+ * Vista general: la ficha de la parada sustituye a la tarjeta, arriba a la
+ * derecha y bajo la barra; la leyenda de capítulos, abajo a la derecha sobre el
+ * raíl. Las dos miden lo mismo de ancho.
  */
-export const OVERVIEW_SIDE_WIDTH = CARD_WIDTH;
+export const CHIP_WIDTH = 340;
+/** Hueco entre la barra y la ficha: la deja a 84 px del borde, como el diseño. */
+export const CHIP_GAP = 14;
+/** Hueco entre el raíl y la leyenda. */
+export const LEGEND_GAP = 20;
+/**
+ * Opacidad del fondo de las placas y del raíl. En la vista general suben un
+ * poco, como en el diseño, que la pinta sobre Positron.
+ */
+export const PLATE_ALPHA = 0.9;
+export const OVERVIEW_PLATE_ALPHA = 0.92;
+export const RAIL_ALPHA = 0.92;
+export const OVERVIEW_RAIL_ALPHA = 0.94;
 /** Hueco entre la atribución y la placa que tiene debajo. */
 export const ATTRIBUTION_GAP = 8;
 
@@ -130,7 +141,8 @@ export function cameraPadding(size: Size, state: LayoutState): Padding {
     };
   }
 
-  const side = state.isOverview ? OVERVIEW_SIDE_WIDTH : CARD_WIDTH;
+  // En la vista general solo tapa la ficha (y la leyenda, que mide lo mismo).
+  const side = state.isOverview ? CHIP_WIDTH : CARD_WIDTH;
   return {
     top: desktopTopInset(size.width),
     right: side + 2 * MARGIN,
@@ -187,25 +199,34 @@ const px = (value: number): string => `${value}px`;
  * Las medidas como variables CSS, para la raíz de la isla. `--sheet-h` es la
  * altura de la hoja: la del dedo mientras se arrastra y, si no, la encajada. De
  * ella cuelgan la hoja y la atribución en móvil.
+ *
+ * En la vista general no hay tarjeta: el raíl y la barra llegan hasta el margen
+ * derecho, y la atribución se para antes de la leyenda.
  */
 export function layoutCssVars(
-  isPanelOpen: boolean,
+  state: LayoutState,
   dragHeight: number | null = null,
 ): Record<string, string> {
   // Lo mismo que `sheetHalfHeight`: la página mide `100dvh`, igual que el mapa.
   const half =
     `max(${px(SHEET_COLLAPSED_HEIGHT)}, ` +
     `min(${px(SHEET_HALF_MAX_HEIGHT)}, 100dvh - ${px(SHEET_HALF_MAP_ROOM)}))`;
+  const cardGutter = CARD_WIDTH + 2 * MARGIN;
 
   return {
     '--margin': px(MARGIN),
     '--card-w': px(CARD_WIDTH),
-    '--card-gutter': px(CARD_WIDTH + 2 * MARGIN),
+    '--plates-right': px(state.isOverview ? MARGIN : cardGutter),
     '--rail-h': px(RAIL_HEIGHT),
     '--toolbar-h': px(TOOLBAR_HEIGHT),
     '--toolbar-stack-top': px(MARGIN + TITLE_PLATE_HEIGHT + TOOLBAR_STACK_GAP),
     '--chip-w': px(CHIP_WIDTH),
+    '--chip-top': px(MARGIN + TOOLBAR_HEIGHT + CHIP_GAP),
+    '--legend-bottom': px(MARGIN + RAIL_HEIGHT + LEGEND_GAP),
+    '--plate-alpha': String(state.isOverview ? OVERVIEW_PLATE_ALPHA : PLATE_ALPHA),
+    '--rail-alpha': String(state.isOverview ? OVERVIEW_RAIL_ALPHA : RAIL_ALPHA),
     '--attrib-bottom': px(MARGIN + RAIL_HEIGHT + ATTRIBUTION_GAP),
+    '--attrib-right': px(state.isOverview ? CHIP_WIDTH + 2 * MARGIN : cardGutter),
     '--m-margin': px(MOBILE_MARGIN),
     '--m-rail-h': px(MOBILE_RAIL_HEIGHT),
     '--icon-btn': px(ICON_BUTTON),
@@ -217,7 +238,7 @@ export function layoutCssVars(
     '--sheet-h':
       dragHeight !== null
         ? px(dragHeight)
-        : isPanelOpen
+        : state.isPanelOpen
           ? 'var(--sheet-half)'
           : 'var(--sheet-collapsed)',
   };

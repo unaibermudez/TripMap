@@ -27,8 +27,6 @@ interface StopTicksProps {
   localIndex: number;
   currentName: string;
   color: string;
-  /** Sin transición durante el arrastre, para que el tramo no vaya a rastras. */
-  animate: boolean;
 }
 
 /**
@@ -37,7 +35,7 @@ interface StopTicksProps {
  * control es el `slider` que lo contiene, y por eso las marcas no son botones;
  * con 100 paradas serían 100 paradas de tabulador (§3.5).
  */
-export function StopTicks({ stops, localIndex, currentName, color, animate }: StopTicksProps) {
+export function StopTicks({ stops, localIndex, currentName, color }: StopTicksProps) {
   const count = stops.length;
   const days = useMemo(() => dayMarks(stops, DAY_MARK_GAP_SLOTS), [stops]);
   const currentCenter = `${stopCenterRatio(localIndex, count) * 100}%`;
@@ -59,10 +57,9 @@ export function StopTicks({ stops, localIndex, currentName, color, animate }: St
       ))}
 
       <span className={`absolute inset-x-0 h-0.5 ${MIDLINE} bg-white/16`} />
+      {/* Sin transición, como todo salvo el vuelo del mapa (§8). */}
       <span
-        className={`absolute left-0 h-0.5 ${MIDLINE} ${
-          animate ? 'transition-[width] duration-200 ease-out' : ''
-        }`}
+        className={`absolute left-0 h-0.5 ${MIDLINE}`}
         style={{ width: currentCenter, backgroundColor: color }}
       />
 

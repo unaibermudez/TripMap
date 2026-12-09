@@ -1,97 +1,84 @@
 import { Markdown } from '@/components/Markdown';
-import { PhotoGallery } from '@/components/PhotoGallery';
-import { formatDateRange } from '@/lib/dates';
-import { selectCurrentChapter, selectCurrentStop } from '@/lib/store';
-import { arrivalLeg, travelModeLabel } from '@/lib/travel';
-import { tripStore, useTripStore } from '@/lib/tripStore';
+import { OverviewChip } from '@/components/OverviewChip';
+import { PhotoStrip } from '@/components/PhotoStrip';
+import { StopHero } from '@/components/StopHero';
+import { StopMeta } from '@/components/StopMeta';
+import { StopNav } from '@/components/StopNav';
+import { selectCurrentStop } from '@/lib/store';
+import { useTripStore } from '@/lib/tripStore';
 
 /** El `aria-controls` del asa que despliega la hoja en móvil. */
 export const STOP_PANEL_CONTENT_ID = 'stop-panel-content';
 
-const STEP_BUTTON =
-  'flex min-w-0 flex-1 cursor-pointer flex-col px-5 py-2.5 disabled:cursor-default ' +
-  'disabled:opacity-40';
+/** Escritorio: la tarjeta flotante, de arriba abajo a la derecha. */
+const CARD =
+  'md:top-[var(--margin)] md:bottom-[var(--margin)] md:w-[var(--card-w)] md:rounded-[4px] md:border md:border-hairline md:bg-[rgba(16,23,27,0.96)]';
+/**
+ * Escritorio, vista general: solo la ficha, que pone su propia placa. Va bajo la
+ * barra cuando la barra está en la fila del título (`wide`); por debajo la barra
+ * baja a la izquierda y la ficha sube al margen.
+ */
+const CHIP = 'md:top-[var(--margin)] md:w-[var(--chip-w)] md:overflow-visible wide:top-[var(--chip-top)]';
 
 /**
- * La parada activa: título, fechas, cuerpo y fotos. Tarjeta flotante a la
- * derecha en escritorio y contenido de la hoja inferior en móvil, con el mismo
- * marcado en los dos casos (§3.6). En móvil el cuerpo solo se ve con la hoja
- * desplegada; la despliega el asa de la hoja. Solo lee del store y dispara sus
- * acciones.
+ * La parada activa, con el mismo marcado en escritorio y en móvil (§3.6). En
+ * escritorio es la tarjeta flotante: foto, datos y relato, y la navegación
+ * abajo; en la vista general la sustituye la ficha. En móvil va dentro de la
+ * hoja: recogida enseña la cabecera (o la ficha, en la vista general) y la
+ * navegación; desplegada, el relato entero, que despliega el asa de la hoja.
+ * Solo lee del store y dispara sus acciones.
  */
 export function StopPanel() {
-  const trip = useTripStore((state) => state.trip);
-  const currentStopIndex = useTripStore((state) => state.currentStopIndex);
   const stop = useTripStore(selectCurrentStop);
-  const chapter = useTripStore(selectCurrentChapter);
   const isPanelOpen = useTripStore((state) => state.isPanelOpen);
-
-  const arrival = arrivalLeg(trip, currentStopIndex);
-  const prevStop = trip.stops[currentStopIndex - 1];
-  const nextStop = trip.stops[currentStopIndex + 1];
+  const isOverview = useTripStore((state) => state.isOverview);
 
   return (
     <aside
       aria-label="Detalle de la parada"
-      className="flex min-h-0 flex-1 flex-col overflow-hidden md:absolute md:top-[var(--margin)] md:right-[var(--margin)] md:bottom-[var(--margin)] md:w-[var(--card-w)] md:rounded-[4px] md:border md:border-hairline md:bg-[rgba(16,23,27,0.96)]"
+      className={`flex min-h-0 flex-1 flex-col overflow-hidden md:absolute md:right-[var(--margin)] ${
+        isOverview ? CHIP : CARD
+      }`}
     >
-      <header className="flex min-h-0 shrink items-start gap-3 overflow-hidden px-4 pt-3.5 pb-3 md:px-5 md:pt-4">
-        <div className="min-w-0 flex-1">
-          <p
-            className="truncate text-xs font-semibold tracking-wide uppercase"
-            style={{ color: chapter.color }}
-          >
-            {chapter.title} · Parada {currentStopIndex + 1} de {trip.stops.length}
-          </p>
-          <h2 className="mt-1 text-xl leading-tight font-semibold text-title">
-            {stop.title}
-          </h2>
-          <p className="mt-1.5 text-sm text-secondary">
-            {stop.name} · {formatDateRange(stop.dateStart, stop.dateEnd)}
-          </p>
-        </div>
-      </header>
+      {/* Móvil con la hoja recogida, y escritorio en la vista general. Mientras
+          se arrastra la hoja deja sitio al relato (`data-expanding`). */}
+      <div
+        className={`min-h-0 flex-1 overflow-hidden group-data-[expanding]/sheet:hidden md:flex-none ${
+          isPanelOpen ? 'hidden' : ''
+        } ${isOverview ? 'md:block' : 'md:hidden'}`}
+      >
+        {isOverview ? <OverviewChip /> : <StopMeta compact />}
+      </div>
 
       <div
         id={STOP_PANEL_CONTENT_ID}
-        className={`min-h-0 flex-1 overflow-y-auto px-4 pb-5 group-data-[expanding]/sheet:block md:block md:px-5 ${isPanelOpen ? '' : 'hidden'}`}
+        className={`min-h-0 flex-1 flex-col ${
+          isPanelOpen ? 'flex' : 'hidden group-data-[expanding]/sheet:flex'
+        } ${isOverview ? 'md:hidden' : 'md:flex'}`}
       >
-        {arrival !== null && (
-          <p className="mb-3 text-sm text-muted">Llegada {travelModeLabel(arrival.mode)}</p>
-        )}
-
-        <Markdown body={stop.body} />
-        <PhotoGallery photos={stop.photos} stopName={stop.name} />
+        {/* Escritorio: la foto y las miniaturas, fijas encima del relato. */}
+        <div className="hidden shrink-0 md:block">
+          <StopHero />
+          <PhotoStrip />
+        </div>
+        {/* Lo que se desplaza: en móvil la foto y el relato, en escritorio solo
+            el relato. Con la parada como `key`, cada parada se lee desde
+            arriba. La foto de escritorio se queda fuera para que lo que tenga
+            el foco (una miniatura, la pantalla completa) siga ahí. */}
+        <div key={stop.id} className="thin-scroll min-h-0 flex-1 overflow-y-auto">
+          <div className="md:hidden">
+            <StopHero />
+          </div>
+          <div className="px-4 pt-4 pb-5 md:px-7 md:pt-[18px] md:pb-6">
+            <StopMeta />
+            <div className="mt-3.5 md:mt-[18px]">
+              <Markdown body={stop.body} />
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* `mt-auto`: con la hoja recogida el cuerpo no ocupa sitio y la
-          navegación se queda abajo del todo. */}
-      <footer className="mt-auto flex shrink-0 divide-x divide-hairline border-t border-hairline">
-        <button
-          type="button"
-          onClick={() => tripStore.getState().prev()}
-          disabled={prevStop === undefined}
-          className={`${STEP_BUTTON} items-start text-ui`}
-        >
-          <span className="text-xs font-medium text-muted">← Anterior</span>
-          <span className="max-w-full truncate text-sm font-semibold">
-            {prevStop?.name ?? 'Inicio del viaje'}
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => tripStore.getState().next()}
-          disabled={nextStop === undefined}
-          className={`${STEP_BUTTON} items-end text-title`}
-        >
-          <span className="text-xs font-medium" style={{ color: chapter.color }}>
-            Siguiente →
-          </span>
-          <span className="max-w-full truncate text-sm font-semibold">
-            {nextStop?.name ?? 'Fin del viaje'}
-          </span>
-        </button>
-      </footer>
+      <StopNav className={isOverview ? 'md:hidden' : ''} />
     </aside>
   );
 }

@@ -25,7 +25,9 @@ export function CollapsedChapter({ segment, side, adjacent }: CollapsedChapterPr
       title={chapter.title}
       aria-label={`Ir al capítulo ${chapter.title}`}
       onClick={() => tripStore.getState().goToChapter(chapter.id)}
-      className={`flex min-w-11 shrink cursor-pointer items-center border-hairline text-left transition-colors hover:bg-white/5 md:w-[148px] md:min-w-16 md:flex-col md:items-stretch md:justify-center md:gap-1.5 md:overflow-hidden md:px-4 ${
+      // Interlineado `normal`, como el diseño: con el 1.5 heredado, los 6 px
+      // entre título, fechas y puntos se veían bastante más.
+      className={`flex min-w-11 shrink cursor-pointer items-center border-hairline text-left hover:bg-white/5 md:w-[148px] md:min-w-16 md:flex-col md:items-stretch md:justify-center md:gap-1.5 md:overflow-hidden md:px-4 md:leading-[normal] ${
         past ? 'border-r' : 'border-l'
       } ${adjacent ? '' : 'max-md:hidden'}`}
     >

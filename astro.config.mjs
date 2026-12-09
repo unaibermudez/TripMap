@@ -21,6 +21,10 @@ export default defineConfig({
       styles: ['normal'],
       subsets: ['latin'],
       fallbacks: ['Georgia', 'serif'],
+      // Con su eje de tamaño óptico, como el diseño (`opsz` 6..72): el
+      // navegador lo ajusta solo al cuerpo de cada título. Sin él Google sirve
+      // un único tamaño y los títulos salen algo más anchos.
+      options: { experimental: { variableAxis: { opsz: [['6', '72']] } } },
     },
     {
       provider: fontProviders.google(),

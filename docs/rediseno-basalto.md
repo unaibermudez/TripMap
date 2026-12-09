@@ -239,3 +239,163 @@ Decisiones del autor:
   mover la hoja, asa pequeña para el dedo, atribución sobre la hoja al
   arrastrar, encuadre de móvil, alto del título, velo del satélite y alias
   sobrantes), corregidos en una ronda.
+
+### Paso 6
+
+- **Tarjeta** (`StopPanel.tsx`): pasa a ser solo el marco, el `aside`
+  «Detalle de la parada». En escritorio es la tarjeta flotante de 448 px del
+  diseño: foto de 264 px, pie, miniaturas, cuerpo con desplazamiento propio
+  (18/28/24 de relleno) y navegación de 76 px. Piezas nuevas, cada una con su
+  responsabilidad:
+  - `StopHero`: la foto visible (`selectCurrentPhoto`) con `withBase`,
+    `object-cover` y su encuadre (`focus`), contador `formatPhotoCounter`
+    (solo con más de una foto, como en el diseño), botón «Ver las fotos a
+    pantalla completa» que llama a `openGallery(photoIndex)` y pie. Es un
+    `figure`: con pie, la foto lleva `alt=""` y la describe el `figcaption`
+    (si no, el lector la leería dos veces); sin pie, «Foto de <parada>». Una
+    parada sin fotos no lleva nada de esto.
+  - `PhotoStrip`: en escritorio, miniaturas de 52×44 con «Ver foto n: <pie>»
+    («Ver foto n» sin pie), `aria-current` en la activa y `setPhoto`. Van con
+    `key` por posición, para que la que tiene el foco lo conserve al cambiar de
+    parada. La opacidad de las inactivas va en la foto y no en el botón, que
+    apagaría también el anillo de foco. El foco no puede ser el anillo de la
+    activa (el del diseño, 2 px a 2 px): lleva además otro por dentro, sobre la
+    foto. Un anillo más separado no cabe: la tira tiene 4 px de aire debajo.
+  - `StopMeta`: línea en mono con el color del capítulo, `h2` en Newsreader
+    (32 px en escritorio, 24 en móvil) y línea de datos con lugar, fecha,
+    coordenadas y llegada (`TravelModeIcon` + «Llegada en coche»; en móvil,
+    coordenadas y «En coche»). Con `compact` es solo la línea y el título. El
+    `h2` del relato lleva `id="stop-title"` y `tabIndex={-1}`, sin anillo.
+  - `StopNav`: «Anterior»/«Siguiente» con el nombre de la vecina; 76 px en
+    escritorio (palabra y flecha en mono encima del nombre) y 56 px en móvil
+    (flecha y nombre; la palabra queda `sr-only`). En los extremos, «Inicio del
+    viaje»/«Fin del viaje» al 35 %, como en el diseño, con `aria-disabled` y un
+    click que no hace nada (comprobado en el componente: `goToStop` a la misma
+    parada saca de la vista general). Con `disabled`, el botón que llevaba al
+    extremo perdía el foco. La opacidad va en el contenido, no en el botón, y
+    el anillo de foco va por dentro (`-outline-offset-2`): el `overflow-hidden`
+    de la tarjeta recortaba el de fuera. Encima, el fondo `#19242A` de los
+    estados de Piezas.
+  - `TravelModeIcon`: iconos de trazo de 16 px por modo, `aria-hidden`.
+  - `Markdown`: reestilado a 15 px, interlineado 1,6 en móvil y 1,65 en
+    escritorio, `#B9C6CA` y 12 px entre párrafos; enlaces en `text-ui`.
+  - Se borra `PhotoGallery.tsx`. El botón de pantalla completa ya pone
+    `isGalleryOpen`, pero el diálogo de la galería llega en el paso 7: hasta
+    entonces no se ve nada al pulsarlo.
+- **Desplazamiento del relato**: un único contenedor que se desplaza, el mismo
+  en los dos tamaños, con la parada como `key`, así que cada parada se lee
+  desde arriba sin ningún efecto. En móvil se desplazan la foto y el relato,
+  como en Movil-relato; en escritorio, solo el relato. La foto y las
+  miniaturas de escritorio van fuera, encima, para que no se rehagan al
+  cambiar de parada y no pierdan el foco. Por eso `StopHero` se pinta dos
+  veces (la de móvil dentro del contenedor, la de escritorio fuera), y nunca se
+  ven las dos: lo que está en `display: none` no entra en el árbol de
+  accesibilidad.
+- **Hoja de móvil**: recogida enseña la cabecera («CRÁTER KERIÐ · 30 ABR» con
+  «03 / 09» enfrente, y el título) y la navegación, como Movil-mapa; desplegada,
+  `#stop-panel-content` lleva foto de 196 px a todo el ancho, pie, cabecera,
+  datos y relato en un solo desplazamiento, como Movil-relato. La cabecera
+  recogida y la del relato son dos `StopMeta`: el relato no puede salir de
+  `#stop-panel-content` y la cabecera recogida tiene que verse con él oculto.
+  Nunca se ven las dos (también durante el arrastre, con `data-expanding`), así
+  que solo hay un `h2` en el árbol de accesibilidad. Sigue habiendo un único
+  botón «Siguiente» en toda la página. Abrir la hoja, con el asa tocada o
+  arrastrada, es `openStory`: en la vista general sale de ella, igual que la
+  ficha. Recogerla sigue siendo `togglePanel`.
+- **Vista general en escritorio** (Vista-general): la tarjeta entera,
+  navegación incluida, se cambia por la ficha (`OverviewChip`): placa de 340 px
+  a la derecha, a 84 px del borde (14 bajo la barra), con foto de 64 px,
+  «CÍRCULO DORADO · 04 / 09», nombre en serif de 21 px, título y un `›`. Es un
+  botón, «Abrir el relato de <parada>», que llama a `openStory`. Como la ficha
+  desaparece al pulsarla, el mismo manejador lleva el foco al título del
+  relato en el siguiente `requestAnimationFrame`. `ChaptersLegend` va abajo a
+  la derecha, 20 px sobre el raíl y del mismo ancho: color, título, fechas
+  cortas y número de paradas por capítulo. La barra pasa a `right: 24` y el
+  raíl llega de margen a margen. Las placas suben a 0,92 y el raíl a 0,94.
+- **Medidas** (`layout.ts`): `layoutCssVars` recibe el `LayoutState` entero.
+  `--card-gutter` se sustituye por `--plates-right` (raíl y barra: 496, o 24 en
+  la vista general) y `--attrib-right` (496, o 388 en la vista general, para
+  no tocar la leyenda); nuevas `--chip-top` (84), `--legend-bottom` (128),
+  `--plate-alpha` y `--rail-alpha`. La utilidad `plate` lee `--plate-alpha`.
+  `TOOLBAR_HEIGHT` pasa de 44 a 46: en el diseño son 44 de botones más el borde
+  de la placa, que aquí va por dentro de la caja. Con ella el margen de cámara
+  de escritorio estrecho baja a 188. `--toolbar-stack-top` no cambia (142).
+  `cameraPadding` en la vista general reserva `CHIP_WIDTH` + 2 márgenes (388) y
+  se retira el alias provisional `OVERVIEW_SIDE_WIDTH`. Nueva utilidad
+  `thin-scroll` para las barras de desplazamiento finas del diseño.
+- **Store**: acción nueva `openStory`, que sale de la vista general y despliega
+  la hoja en un único `set` (sin aviso si ya está así). En escritorio la hoja
+  no se mira, así que equivale a salir de la vista general; en móvil «abrir el
+  relato» es desplegar la hoja. No toca la parada ni la URL. Selector nuevo
+  `selectCurrentPhoto` (la foto visible o `null`), que usan la foto y la ficha.
+- **Datos**: campo opcional `focus` en las fotos (`object-position` en
+  porcentajes, «50% 62%», de 0 a 100; validado por el esquema). Llevan el del
+  diseño las fotos que lo tenían: keflavik-1, hveragerdi-2, thingvellir-4,
+  gullfoss-1, uthlid-1, uthlid-2, seljalandsfoss-1 y skogafoss-2. El resto van
+  centradas. Lo usan la foto, las miniaturas y la ficha; la galería del paso 7
+  lo reutilizará.
+- **Funciones puras** con tests: `src/lib/panelText.ts` (nuevo:
+  `stopEyebrow`, `stopCounter`, `chipEyebrow`, `stepTargets`, `photoLabel`,
+  `photoAlt` y `legendDetail`) y, en `travel.ts`, `arrivalLabel` y
+  `travelModeHeading`.
+- **Newsreader con tamaño óptico**: el diseño la carga con su eje `opsz`
+  (6..72) y la nuestra venía sin él, con títulos un 2 % más anchos. En
+  `astro.config.mjs` va `options.experimental.variableAxis.opsz` (lo acepta
+  el proveedor de Google de unifont por familia). Comprobado en el build: a
+  32 px el mismo texto mide 578 px con `opsz` 6, 494 con 72 y 457,7 con el
+  automático, igual que con 32. «Caminando entre / dos continentes» corta ya
+  como en Main.
+- **Retoques del resto de la página**:
+  - El anillo de foco global (`:focus-visible`) pasa a `@layer base`. Fuera de
+    capa ganaba a todas las utilidades, y un componente no podía moverlo: ni
+    las miniaturas ni la navegación, ni el `focus-visible:outline-offset-[-2px]`
+    que ya tenía la pista de la timeline, que hasta ahora no hacía nada.
+  - Sin transiciones (§8 del plan): fuera el `transition-[width]` del tramo
+    recorrido en `StopTicks` (y con él su prop `animate`) y el
+    `transition-colors` de `CollapsedChapter`.
+  - `CollapsedChapter` en escritorio con interlineado `normal`, como el diseño:
+    con el 1,5 heredado, los 6 px entre título, fechas y puntos se veían de más
+    (ahora 818/839/855, como en Vista-general).
+  - Los enlaces de la atribución van subrayados, como en Vista-general. En la
+    del satélite el diseño no tiene enlace; el nuestro a Esri también se
+    subraya.
+- **Decisiones y desviaciones del diseño**:
+  - La línea de arriba sigue el diseño y no el encargo («<CAPÍTULO> · PARADA n
+    DE N»): en escritorio, capítulo a la izquierda y «Parada 04 / 09» a la
+    derecha; en móvil, lugar y día a la izquierda y «03 / 09» a la derecha.
+  - El pie de foto es solo el pie, como en el diseño; la fecha de la foto queda
+    para la galería.
+  - Piezas solo dibuja el coche: el resto de iconos de modo (autobús, tren,
+    barco, avión y a pie) se han dibujado en la misma rejilla y trazo.
+  - El diseño de móvil no tiene miniaturas: allí las fotos se pasan en la
+    galería. Tampoco tiene vista general: la ficha va en el sitio de la
+    cabecera de la hoja recogida, sin borde propio, con la navegación debajo
+    («Siguiente» sigue sacando de la vista general), y la leyenda no se enseña.
+    Al tocar la ficha se sale de la vista general con la hoja desplegada.
+  - Por debajo de 1140 px la barra sigue bajo el título también en la vista
+    general, y la ficha sube al margen superior (`wide:top-[var(--chip-top)]`).
+- **e2e**: tarjeta en Þingvellir (figura con su pie y sin foto en el árbol,
+  contador, pantalla completa, título, coordenadas, llegada, vecinas; en
+  escritorio seis miniaturas, `aria-current` que pasa a la segunda con su foto
+  y «2 / 6», sin cambiar URL ni historial; con el foco en la primera, la flecha
+  lleva a Gullfoss con la primera foto activa y el foco en su miniatura; en
+  móvil, sin miniaturas). Nuevos: el relato vuelve arriba al pasar a la
+  siguiente parada, en los dos tamaños (sin la `key` falla: se queda en 159 y
+  189 px); en la última parada «Siguiente» queda desactivado sin perder el
+  foco, y pulsarlo no hace nada; en móvil, desplegar la hoja en la vista
+  general (tocando y arrastrando el asa) sale de ella; Intro en la ficha deja
+  el foco en el título; y Newsreader tiene el eje `opsz`. Vista general con
+  ficha y leyenda (contenido, tarjeta oculta y sin «Siguiente» en escritorio;
+  barra, raíl, ficha y leyenda en su sitio), salida con la ficha (en móvil,
+  además, con la hoja desplegada), con la flecha o «Siguiente» y con «Parada
+  actual»; la leyenda entra en los chequeos de solape y de la atribución.
+  Capturas nuevas `08-tarjeta` y `ref-*` renovadas. En el test del arrastre
+  con el dedo, el dedo ahora se para antes de soltar: soltando en marcha
+  Chrome lanza una inercia y el toque que llega mientras dura solo la frena,
+  sin `click`. Fallaba dos de cada tres veces y no era cosa de la hoja.
+- **Validación**: typecheck y 295 tests en verde; e2e 23 en verde y 5 omitidos
+  (los de una sola variante), sin errores de consola. Las capturas a 1440×900 y
+  390×844 coinciden con Main, Vista-general, Movil-mapa y Movil-relato salvo el
+  zoom de la vista general (paso 5). Los anillos de foco, comprobados a
+  teclado: doble en la miniatura con foco, activa o no, frente al sencillo de
+  la activa; por dentro y entero en «Siguiente» desactivado.

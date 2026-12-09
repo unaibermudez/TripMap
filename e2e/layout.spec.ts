@@ -1,4 +1,4 @@
-import { test as base, expect, type Page, type TestInfo } from '@playwright/test';
+import { test as base, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 /**
  * Cada test falla si la consola ha dado algún error, aunque la página siga en
@@ -128,12 +128,15 @@ function intersects(a: Box, b: Box): boolean {
  */
 function overlays(page: Page) {
   return {
+    // La tarjeta o, en la vista general, la ficha que la sustituye.
     tarjeta: page.getByRole('complementary', { name: 'Detalle de la parada' }),
     rail: page.getByRole('region', { name: 'Línea de tiempo del viaje' }),
     titulo: page.getByRole('heading', { level: 1 }).locator('..'),
     // La barra de escritorio y la columna de iconos de móvil.
     controles: page.getByRole('button', { name: 'Todo el viaje' }).locator('..'),
     hoja: page.getByRole('button', { name: /el relato$/ }).locator('..'),
+    // Solo en la vista general de escritorio.
+    leyenda: page.getByRole('region', { name: 'Capítulos' }),
   };
 }
 
@@ -167,7 +170,7 @@ async function expectCardBesideRail(page: Page): Promise<void> {
 
 /** Ninguna pareja de placas se toca. Una sin caja (oculta) no cuenta. */
 async function expectNoOverlaps(page: Page, estado: string): Promise<void> {
-  const { tarjeta, rail, titulo, controles } = overlays(page);
+  const { tarjeta, rail, titulo, controles, leyenda } = overlays(page);
   const named = {
     titulo,
     controles,
@@ -181,6 +184,10 @@ async function expectNoOverlaps(page: Page, estado: string): Promise<void> {
     expect(box, `${nombre} sin caja (${estado})`).not.toBeNull();
     if (box !== null) boxes.push([nombre, box]);
   }
+  if (await leyenda.isVisible()) {
+    const box = await leyenda.boundingBox();
+    if (box !== null) boxes.push(['leyenda', box]);
+  }
   for (let i = 0; i < boxes.length; i++) {
     for (let j = i + 1; j < boxes.length; j++) {
       const a = boxes[i];
@@ -191,6 +198,47 @@ async function expectNoOverlaps(page: Page, estado: string): Promise<void> {
   }
 }
 
+/** Una caja que tiene que existir: falla con su nombre si no la hay. */
+async function boxOf(locator: Locator, nombre: string): Promise<Box> {
+  const box = await locator.boundingBox();
+  expect(box, `${nombre} sin caja`).not.toBeNull();
+  return box ?? { x: 0, y: 0, width: 0, height: 0 };
+}
+
+/**
+ * Vista general en escritorio ancho, como en el diseño: la barra y el raíl
+ * llegan al margen derecho, la ficha va bajo la barra y la leyenda sobre el
+ * raíl, las dos de 340 px contra el margen.
+ */
+async function expectOverviewLayout(page: Page): Promise<void> {
+  const viewport = page.viewportSize();
+  expect(viewport).not.toBeNull();
+  if (viewport === null) return;
+  const right = viewport.width - 24;
+  const { controles, rail, leyenda } = overlays(page);
+
+  const toolbar = await boxOf(controles, 'barra');
+  expect(toolbar.y, 'la barra sube a la fila del título').toBeCloseTo(24, 0);
+  expect(toolbar.x + toolbar.width, 'la barra va al margen derecho').toBeCloseTo(right, 0);
+
+  const railBox = await boxOf(rail, 'raíl');
+  expect(railBox.x).toBeCloseTo(24, 0);
+  expect(railBox.x + railBox.width, 'el raíl llega al margen derecho').toBeCloseTo(right, 0);
+
+  const chip = await boxOf(page.getByRole('button', { name: /^Abrir el relato de / }), 'ficha');
+  expect(chip.width).toBeCloseTo(340, 0);
+  expect(chip.x + chip.width).toBeCloseTo(right, 0);
+  expect(chip.y, 'la ficha va 16 px bajo la barra').toBeCloseTo(84, 0);
+
+  const legend = await boxOf(leyenda, 'leyenda');
+  expect(legend.width).toBeCloseTo(340, 0);
+  expect(legend.x + legend.width).toBeCloseTo(right, 0);
+  expect(legend.y + legend.height, 'la leyenda va 20 px sobre el raíl').toBeCloseTo(
+    viewport.height - 128,
+    0,
+  );
+}
+
 /** El cambio de basemap: conmutador en escritorio, botón de icono en móvil. */
 async function chooseBasemap(page: Page, desktop: boolean, label: 'Mapa' | 'Satélite') {
   if (desktop) {
@@ -198,6 +246,20 @@ async function chooseBasemap(page: Page, desktop: boolean, label: 'Mapa' | 'Sat�
   } else {
     await page.getByRole('button', { name: `Cambiar a ${label.toLowerCase()}` }).click();
   }
+}
+
+/** Arrastra con el ratón el asa de la hoja de móvil `dy` px en vertical. */
+async function dragGrabber(page: Page, name: string, dy: number): Promise<void> {
+  const box = await page.getByRole('button', { name }).boundingBox();
+  expect(box).not.toBeNull();
+  if (box === null) return;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + dy / 2, { steps: 4 });
+  await page.mouse.move(x, y + dy, { steps: 4 });
+  await page.mouse.up();
 }
 
 test.describe('layout del viaje', () => {
@@ -211,6 +273,10 @@ test.describe('layout del viaje', () => {
     if (testInfo.project.name === 'escritorio') await expectCardBesideRail(page);
     // Solo la tarjeta o la hoja navegan a la siguiente parada.
     await expect(page.getByRole('button', { name: /Siguiente/ })).toHaveCount(1);
+    // En la primera parada no hay anterior: el botón dice dónde se está.
+    await expect(page.getByRole('button', { name: /Anterior/ })).toBeDisabled();
+    await expect(page.getByRole('button', { name: /Anterior/ })).toContainText('Inicio del viaje');
+    await expect(page.getByRole('button', { name: /Siguiente/ })).toContainText('Camping de Hveragerði');
     await shoot(page, testInfo, '01-inicial');
   });
 
@@ -228,6 +294,26 @@ test.describe('layout del viaje', () => {
     expect(loaded.newsreader, loaded.families.join(', ')).toBe(true);
     expect(loaded.schibsted, loaded.families.join(', ')).toBe(true);
     expect(loaded.plex, loaded.families.join(', ')).toBe(true);
+
+    // Newsreader viene con su eje de tamaño óptico (`opsz`, como el diseño):
+    // con él, el mismo texto mide distinto a 6 que a 72.
+    const widths = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.textContent = 'Caminando entre dos continentes';
+      probe.style.cssText = 'position:absolute;white-space:nowrap;font:500 32px Newsreader';
+      // El nombre que registra Astro lleva un sufijo: se toma el del título.
+      const title = document.querySelector('h1');
+      if (title !== null) probe.style.fontFamily = getComputedStyle(title).fontFamily;
+      document.body.append(probe);
+      const width = (opsz: number) => {
+        probe.style.fontVariationSettings = `'opsz' ${opsz}`;
+        return probe.getBoundingClientRect().width;
+      };
+      const result = { small: width(6), large: width(72) };
+      probe.remove();
+      return result;
+    });
+    expect(widths.small - widths.large, 'Newsreader sin eje opsz').toBeGreaterThan(20);
   });
 
   test('la timeline muestra el capítulo activo y navega', async ({ page }, testInfo) => {
@@ -263,6 +349,106 @@ test.describe('layout del viaje', () => {
     // Recorte del raíl solo: es donde se ve si los días y el nombre se leen y
     // si las marcas se distinguen entre recorridas, actual y pendientes.
     await timeline.screenshot({ path: `e2e/screenshots/${testInfo.project.name}-04-timeline.png` });
+  });
+});
+
+test.describe('tarjeta de la parada', () => {
+  test('foto, datos, relato y fotos que cambian sin tocar la URL', async ({ page }, testInfo) => {
+    await openTrip(page, '?stop=thingvellir');
+    const desktop = testInfo.project.name === 'escritorio';
+    const panel = page.getByRole('complementary', { name: 'Detalle de la parada' });
+    // La foto lleva `alt=""`: la describe su pie, que da nombre a la figura.
+    const hero = panel.getByRole('figure', { name: 'Camino al parque, con la montaña nevada de frente' });
+
+    // En móvil la foto y los datos van en la hoja desplegada.
+    if (!desktop) {
+      await expect(hero).toBeHidden();
+      await page.getByRole('button', { name: 'Desplegar el relato' }).click();
+    }
+
+    await expect(hero).toBeVisible();
+    await expect(hero.getByRole('img')).toHaveCount(0);
+    await expect(hero.getByText('1 / 6', { exact: true })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Ver las fotos a pantalla completa' })).toBeVisible();
+    await expect(
+      panel.getByRole('heading', { level: 2, name: 'Caminando entre dos continentes' }),
+    ).toBeVisible();
+    await expect(panel.getByText('64,27° N · 21,12° O')).toBeVisible();
+    await expect(panel.getByText(desktop ? 'Llegada en coche' : 'En coche', { exact: true })).toBeVisible();
+    await expect(panel.getByRole('button', { name: /Anterior/ })).toContainText('Cráter Kerið');
+    await expect(panel.getByRole('button', { name: /Siguiente/ })).toContainText('Gullfoss');
+
+    const thumbs = panel.getByRole('button', { name: /^Ver foto \d+/ });
+    if (!desktop) {
+      // El diseño de móvil no lleva miniaturas: las fotos se pasan en la galería.
+      await expect(thumbs).toHaveCount(0);
+      await shoot(page, testInfo, '08-tarjeta');
+      return;
+    }
+
+    await expect(thumbs).toHaveCount(6);
+    const first = panel.getByRole('button', {
+      name: 'Ver foto 1: Camino al parque, con la montaña nevada de frente',
+    });
+    const second = panel.getByRole('button', { name: /^Ver foto 2: La cascada de Öxarárfoss/ });
+    await expect(first).toHaveAttribute('aria-current', 'true');
+    await expect(second).not.toHaveAttribute('aria-current');
+
+    const url = page.url();
+    const historyLength = await page.evaluate(() => window.history.length);
+    await second.click();
+    await expect(second).toHaveAttribute('aria-current', 'true');
+    await expect(first).not.toHaveAttribute('aria-current');
+    await expect(
+      panel.getByRole('figure', { name: 'La cascada de Öxarárfoss contra la pared de basalto' }),
+    ).toBeVisible();
+    await expect(panel.getByRole('figure').getByText('2 / 6', { exact: true })).toBeVisible();
+    // Cambiar de foto no es navegar: ni URL ni historial.
+    expect(page.url()).toBe(url);
+    expect(await page.evaluate(() => window.history.length)).toBe(historyLength);
+
+    // Cambiar de parada vuelve a la primera foto. Las miniaturas se
+    // reutilizan: la que tenía el foco lo conserva.
+    await first.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page).toHaveURL(/\?stop=gullfoss$/);
+    const gullfoss = panel.getByRole('button', { name: /^Ver foto 1: / });
+    await expect(gullfoss).toHaveAttribute('aria-current', 'true');
+    await expect(gullfoss).toBeFocused();
+    await expect(thumbs).toHaveCount(2);
+    await shoot(page, testInfo, '08-tarjeta');
+  });
+
+  test('cada parada se lee desde arriba', async ({ page }, testInfo) => {
+    await openTrip(page, '?stop=thingvellir');
+    if (testInfo.project.name !== 'escritorio') {
+      await page.getByRole('button', { name: 'Desplegar el relato' }).click();
+    }
+    const scroller = page.locator('#stop-panel-content > div').last();
+    await expect(scroller).toHaveCSS('overflow-y', 'auto');
+
+    await scroller.evaluate((element) => element.scrollTo(0, 240));
+    expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
+
+    await page.getByRole('button', { name: /Siguiente/ }).click();
+    await expect(page).toHaveURL(/\?stop=gullfoss$/);
+    await expect(page.getByRole('heading', { level: 2, name: 'La cascada gigante' }).last()).toBeVisible();
+    expect(await scroller.evaluate((element) => element.scrollTop)).toBe(0);
+  });
+
+  test('en la última parada no hay siguiente, y el botón no pierde el foco', async ({ page }) => {
+    await openTrip(page, '?stop=skogafoss');
+    const next = page.getByRole('button', { name: /Siguiente/ });
+    await next.click();
+    await expect(page).toHaveURL(/\?stop=solheimajokull$/);
+    await expect(next).toBeDisabled();
+    await expect(next).toContainText('Fin del viaje');
+    await expect(next).toBeFocused();
+
+    // Desactivado, pero con `aria-disabled`: pulsarlo no hace nada.
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\?stop=solheimajokull$/);
+    await expect(next).toBeFocused();
   });
 });
 
@@ -376,7 +562,7 @@ test.describe('hoja inferior en móvil', () => {
 
     await asa.click();
     await expect(cuerpo).toBeVisible();
-    await expect(cuerpo.getByRole('img', { name: /Jeep con tienda de techo/i })).toBeVisible();
+    await expect(cuerpo.getByRole('figure', { name: /Jeep con tienda de techo/i })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Recoger el relato' })).toHaveAttribute(
       'aria-expanded',
       'true',
@@ -394,28 +580,36 @@ test.describe('hoja inferior en móvil', () => {
     await openTrip(page);
     const cuerpo = page.locator('#stop-panel-content');
 
-    const drag = async (name: string, dy: number) => {
-      const box = await page.getByRole('button', { name }).boundingBox();
-      expect(box).not.toBeNull();
-      if (box === null) return;
-      const x = box.x + box.width / 2;
-      const y = box.y + box.height / 2;
-      await page.mouse.move(x, y);
-      await page.mouse.down();
-      await page.mouse.move(x, y + dy / 2, { steps: 4 });
-      await page.mouse.move(x, y + dy, { steps: 4 });
-      await page.mouse.up();
-    };
-
     // Un arrastre corto no la cambia de sitio.
-    await drag('Desplegar el relato', -60);
+    await dragGrabber(page, 'Desplegar el relato', -60);
     await expect(cuerpo).toBeHidden();
 
-    await drag('Desplegar el relato', -250);
+    await dragGrabber(page, 'Desplegar el relato', -250);
     await expect(cuerpo).toBeVisible();
 
-    await drag('Recoger el relato', 250);
+    await dragGrabber(page, 'Recoger el relato', 250);
     await expect(cuerpo).toBeHidden();
+  });
+
+  test('en la vista general, desplegar la hoja abre el relato, como la ficha', async ({ page }) => {
+    await openTrip(page);
+    const cuerpo = page.locator('#stop-panel-content');
+    const todo = page.getByRole('button', { name: 'Todo el viaje' });
+    const ficha = page.getByRole('button', { name: /^Abrir el relato de / });
+
+    for (const open of [
+      () => page.getByRole('button', { name: 'Desplegar el relato' }).click(),
+      () => dragGrabber(page, 'Desplegar el relato', -250),
+    ]) {
+      await todo.click();
+      await expect(ficha).toBeVisible();
+      await open();
+      await expect(todo).toHaveAttribute('aria-pressed', 'false');
+      await expect(ficha).toBeHidden();
+      await expect(cuerpo).toBeVisible();
+      await page.getByRole('button', { name: 'Recoger el relato' }).click();
+      await expect(cuerpo).toBeHidden();
+    }
   });
 
   test('tras arrastrar con el dedo, el toque y el teclado siguen alternando', async ({ page }) => {
@@ -436,6 +630,10 @@ test.describe('hoja inferior en móvil', () => {
       });
     await touch('touchStart', 0);
     for (const dy of [-20, -80, -160, -250]) await touch('touchMove', dy);
+    // El dedo se para antes de soltar. Soltando en marcha Chrome lanza una
+    // inercia, y el toque que llega mientras dura solo la frena: no da `click`.
+    await page.waitForTimeout(150);
+    await touch('touchMove', -250);
     await touch('touchEnd', -250);
     await expect(cuerpo).toBeVisible();
 
@@ -449,20 +647,42 @@ test.describe('hoja inferior en móvil', () => {
 });
 
 test.describe('vista general', () => {
-  test('«Todo el viaje» encuadra el viaje y Siguiente vuelve a la parada', async ({
+  test('«Todo el viaje» cambia la tarjeta por la ficha y la leyenda, y se sale de ella', async ({
     page,
   }, testInfo) => {
     await openTrip(page);
     const desktop = testInfo.project.name === 'escritorio';
     const todo = page.getByRole('button', { name: 'Todo el viaje' });
     const parada = page.getByRole('button', { name: 'Parada actual', exact: true });
+    const ficha = page.getByRole('button', { name: 'Abrir el relato de Aeropuerto de Keflavík' });
+    const { leyenda } = overlays(page);
+    const siguiente = page.getByRole('button', { name: /Siguiente/ });
 
     await expect(todo).toHaveAttribute('aria-pressed', 'false');
     await expect(parada).toHaveAttribute('aria-pressed', 'true');
+    await expect(ficha).toBeHidden();
+    await expect(leyenda).toBeHidden();
 
     await todo.click();
     await expect(todo).toHaveAttribute('aria-pressed', 'true');
     await expect(parada).toHaveAttribute('aria-pressed', 'false');
+    await expect(ficha).toBeVisible();
+    await expect(page.locator('#stop-panel-content')).toBeHidden();
+    if (desktop) {
+      // La ficha sustituye a la tarjeta entera, navegación incluida.
+      await expect(leyenda).toBeVisible();
+      await expect(leyenda.getByRole('listitem')).toHaveCount(2);
+      await expect(leyenda).toContainText('Círculo Dorado');
+      await expect(leyenda).toContainText('29 abr – 1 may · 6');
+      await expect(leyenda).toContainText('1 may · 3');
+      await expect(siguiente).toHaveCount(0);
+      await expectOverviewLayout(page);
+    } else {
+      // En móvil la ficha va en la cabecera de la hoja recogida, con la
+      // navegación debajo; la leyenda no tiene diseño de móvil.
+      await expect(leyenda).toBeHidden();
+      await expect(siguiente).toHaveCount(1);
+    }
     await page.waitForTimeout(FLY_SETTLE_MS);
     await expectNothingOverflows(page);
     await expectAttributionClear(page, 'vista general');
@@ -474,7 +694,28 @@ test.describe('vista general', () => {
     await expectAttributionClear(page, 'vista general en Positron');
     await shoot(page, testInfo, '06-vista-general');
 
-    await page.getByRole('button', { name: /Siguiente/ }).click();
+    // La ficha abre el relato de la parada activa, sin navegar, y deja el foco
+    // en su título: la ficha desaparece.
+    const url = page.url();
+    await ficha.press('Enter');
+    await expect(todo).toHaveAttribute('aria-pressed', 'false');
+    await expect(ficha).toBeHidden();
+    await expect(leyenda).toBeHidden();
+    expect(page.url()).toBe(url);
+    // En móvil, además, despliega la hoja.
+    await expect(page.locator('#stop-panel-content')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Aterrizamos y recogemos el coche' }).last(),
+    ).toBeFocused();
+
+    // Siguiente también sale de la vista general, en la parada siguiente.
+    await todo.click();
+    await expect(todo).toHaveAttribute('aria-pressed', 'true');
+    if (desktop) {
+      await page.keyboard.press('ArrowRight');
+    } else {
+      await siguiente.click();
+    }
     await expect(page).toHaveURL(/\?stop=hveragerdi$/);
     await expect(todo).toHaveAttribute('aria-pressed', 'false');
 
@@ -483,6 +724,7 @@ test.describe('vista general', () => {
     await expect(todo).toHaveAttribute('aria-pressed', 'true');
     await parada.click();
     await expect(todo).toHaveAttribute('aria-pressed', 'false');
+    await expect(siguiente).toHaveCount(1);
   });
 });
 

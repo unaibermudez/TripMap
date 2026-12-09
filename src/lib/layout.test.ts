@@ -35,7 +35,7 @@ describe('isWideWidth', () => {
 describe('desktopTopInset', () => {
   it('en ancho, el título; más estrecho, el título y la barra debajo', () => {
     expect(desktopTopInset(1440)).toBe(130);
-    expect(desktopTopInset(1024)).toBe(130 + 12 + 44);
+    expect(desktopTopInset(1024)).toBe(130 + 12 + 46);
   });
 });
 
@@ -86,12 +86,17 @@ describe('cameraPadding', () => {
     );
   });
 
-  it('escritorio, vista general: la tarjeta sigue a la vista hasta el paso 6', () => {
-    expect(cameraPadding(DESKTOP, { isOverview: true, isPanelOpen: false }).right).toBe(496);
+  it('escritorio, vista general: a la derecha solo tapan la ficha y la leyenda', () => {
+    expect(cameraPadding(DESKTOP, { isOverview: true, isPanelOpen: false })).toEqual({
+      top: 130,
+      right: 388,
+      bottom: 132,
+      left: 24,
+    });
   });
 
   it('escritorio estrecho: arriba deja también la barra', () => {
-    expect(cameraPadding({ width: 1024, height: 768 }, { isOverview: false, isPanelOpen: false }).top).toBe(186);
+    expect(cameraPadding({ width: 1024, height: 768 }, { isOverview: false, isPanelOpen: false }).top).toBe(188);
   });
 
   it('móvil: abajo, la hoja recogida o a media altura', () => {
@@ -159,27 +164,59 @@ describe('padding', () => {
 });
 
 describe('layoutCssVars', () => {
+  const STOP = { isOverview: false, isPanelOpen: false };
+  const OVERVIEW = { isOverview: true, isPanelOpen: false };
+
   it('expone las medidas en px', () => {
-    const vars = layoutCssVars(false);
+    const vars = layoutCssVars(STOP);
     expect(vars['--card-w']).toBe('448px');
     expect(vars['--rail-h']).toBe('84px');
-    expect(vars['--card-gutter']).toBe('496px');
     expect(vars['--attrib-bottom']).toBe('116px');
+    expect(vars['--chip-w']).toBe('340px');
     expect(vars['--sheet-collapsed']).toBe('248px');
     expect(vars['--sheet-half']).toBe('max(248px, min(560px, 100dvh - 200px))');
   });
 
   it('--sheet-h sigue al panel', () => {
-    expect(layoutCssVars(false)['--sheet-h']).toBe('var(--sheet-collapsed)');
-    expect(layoutCssVars(true)['--sheet-h']).toBe('var(--sheet-half)');
+    expect(layoutCssVars(STOP)['--sheet-h']).toBe('var(--sheet-collapsed)');
+    expect(layoutCssVars({ ...STOP, isPanelOpen: true })['--sheet-h']).toBe('var(--sheet-half)');
   });
 
   it('--sheet-h sigue al dedo mientras se arrastra', () => {
-    expect(layoutCssVars(false, 312)['--sheet-h']).toBe('312px');
-    expect(layoutCssVars(true, 300)['--sheet-h']).toBe('300px');
+    expect(layoutCssVars(STOP, 312)['--sheet-h']).toBe('312px');
+    expect(layoutCssVars({ ...STOP, isPanelOpen: true }, 300)['--sheet-h']).toBe('300px');
   });
 
   it('--toolbar-stack-top pone la barra 12 px bajo el título', () => {
-    expect(layoutCssVars(false)['--toolbar-stack-top']).toBe('142px');
+    expect(layoutCssVars(STOP)['--toolbar-stack-top']).toBe('142px');
+  });
+
+  it('con la tarjeta, el raíl, la barra y la atribución se paran antes de ella', () => {
+    const vars = layoutCssVars(STOP);
+    expect(vars['--plates-right']).toBe('496px');
+    expect(vars['--attrib-right']).toBe('496px');
+  });
+
+  it('en la vista general el raíl y la barra llegan al margen y la atribución deja sitio a la leyenda', () => {
+    const vars = layoutCssVars(OVERVIEW);
+    expect(vars['--plates-right']).toBe('24px');
+    expect(vars['--attrib-right']).toBe('388px');
+  });
+
+  it('la ficha va 16 px bajo la barra y la leyenda 20 px sobre el raíl', () => {
+    const vars = layoutCssVars(OVERVIEW);
+    expect(vars['--chip-top']).toBe('84px');
+    expect(vars['--legend-bottom']).toBe('128px');
+  });
+
+  it('en la vista general las placas y el raíl son algo más opacos', () => {
+    expect(layoutCssVars(STOP)['--plate-alpha']).toBe('0.9');
+    expect(layoutCssVars(STOP)['--rail-alpha']).toBe('0.92');
+    expect(layoutCssVars(OVERVIEW)['--plate-alpha']).toBe('0.92');
+    expect(layoutCssVars(OVERVIEW)['--rail-alpha']).toBe('0.94');
+  });
+
+  it('la hoja de móvil no depende de la vista general', () => {
+    expect(layoutCssVars(OVERVIEW)['--sheet-h']).toBe('var(--sheet-collapsed)');
   });
 });

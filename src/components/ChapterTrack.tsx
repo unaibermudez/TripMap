@@ -33,7 +33,6 @@ export function ChapterTrack({ segment }: ChapterTrackProps) {
   const allStops = useTripStore((state) => state.trip.stops);
   const currentStopIndex = useTripStore((state) => state.currentStopIndex);
   const currentStop = useTripStore(selectCurrentStop);
-  const isScrubbing = useTripStore((state) => state.isScrubbing);
 
   const stops = useMemo(
     () => allStops.slice(startIndex, startIndex + stopCount),
@@ -131,7 +130,6 @@ export function ChapterTrack({ segment }: ChapterTrackProps) {
             localIndex={localIndex}
             currentName={currentStop.name}
             color={chapter.color}
-            animate={!isScrubbing}
           />
         </div>
       </div>
