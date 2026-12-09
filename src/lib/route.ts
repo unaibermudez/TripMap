@@ -2,7 +2,7 @@ import bbox from '@turf/bbox';
 import bezierSpline from '@turf/bezier-spline';
 import greatCircle from '@turf/great-circle';
 import { lineString } from '@turf/helpers';
-import type { BBox, Feature, LineString, MultiPoint, Position } from 'geojson';
+import type { BBox, MultiPoint, Position } from 'geojson';
 import rawRoadRoutes from '@/data/generated/road-routes.json';
 import type { Leg, Stop, TravelMode, Trip } from '@/lib/schema';
 
@@ -93,41 +93,6 @@ export function legGeometries(
     const coordinates = legCoordinates(leg, from, to, roadRoutes);
     return snapEndpoints(coordinates, from.coords, to.coords);
   });
-}
-
-function concatenate(geometries: readonly Position[][]): Position[] {
-  const coordinates: Position[] = [];
-  for (const geometry of geometries) {
-    for (const [index, position] of geometry.entries()) {
-      // El último punto de un leg y el primero del siguiente son la misma parada.
-      if (index === 0 && coordinates.length > 0) continue;
-      coordinates.push(position);
-    }
-  }
-  return coordinates;
-}
-
-/** Menos de dos puntos no es una línea: no hay nada que dibujar. */
-function toLine(coordinates: Position[]): Feature<LineString> | null {
-  return coordinates.length < 2 ? null : lineString(coordinates);
-}
-
-/** Ruta completa del viaje. `null` si el viaje no tiene ningún leg. */
-export function routeLine(geometries: readonly Position[][]): Feature<LineString> | null {
-  return toLine(concatenate(geometries));
-}
-
-/**
- * Ruta recorrida hasta la parada `stopIndex`: los primeros `stopIndex` legs, que
- * son siempre un prefijo exacto de `routeLine`. En la parada 0 todavía no se ha
- * recorrido nada y devuelve `null`. Los índices fuera de rango se recortan.
- */
-export function partialRouteLine(
-  geometries: readonly Position[][],
-  stopIndex: number,
-): Feature<LineString> | null {
-  const legCount = Math.max(0, Math.min(stopIndex, geometries.length));
-  return toLine(concatenate(geometries.slice(0, legCount)));
 }
 
 /**

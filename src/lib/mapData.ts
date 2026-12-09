@@ -1,4 +1,4 @@
-import type { Feature, FeatureCollection, LineString, Point } from 'geojson';
+import type { FeatureCollection, LineString, Point, Position } from 'geojson';
 import type { Trip } from '@/lib/schema';
 
 /** Lo que cada punto del mapa necesita saber de su parada. */
@@ -11,36 +11,68 @@ export interface StopProperties {
   color: string;
 }
 
+/** Lo que cada tramo del mapa necesita saber de su leg. */
+export interface LegProperties {
+  /** Posición en `trip.legs`: el leg `index` va de la parada `index` a la siguiente. */
+  index: number;
+  /** Color del capítulo de la parada de llegada. */
+  color: string;
+}
+
+function chapterColors(trip: Trip): Map<string, string> {
+  return new Map(trip.chapters.map((chapter) => [chapter.id, chapter.color]));
+}
+
+function colorOf(colors: Map<string, string>, stop: Trip['stops'][number]): string {
+  const color = colors.get(stop.chapterId);
+  if (color === undefined) {
+    throw new Error(
+      `La parada "${stop.id}" apunta al capítulo "${stop.chapterId}", que no ` +
+        'existe: los datos no han pasado por el loader.',
+    );
+  }
+  return color;
+}
+
 /** Las paradas como source GeoJSON, nunca como marcadores de DOM (§2.5). */
 export function stopsCollection(trip: Trip): FeatureCollection<Point, StopProperties> {
-  const colors = new Map(trip.chapters.map((chapter) => [chapter.id, chapter.color]));
+  const colors = chapterColors(trip);
 
   return {
     type: 'FeatureCollection',
-    features: trip.stops.map((stop, index) => {
-      const color = colors.get(stop.chapterId);
-      if (color === undefined) {
-        throw new Error(
-          `La parada "${stop.id}" apunta al capítulo "${stop.chapterId}", que no ` +
-            'existe: los datos no han pasado por el loader.',
-        );
-      }
-
-      return {
-        type: 'Feature',
-        geometry: { type: 'Point', coordinates: stop.coords },
-        properties: { index, id: stop.id, name: stop.name, color },
-      };
-    }),
+    features: trip.stops.map((stop, index) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: stop.coords },
+      properties: { index, id: stop.id, name: stop.name, color: colorOf(colors, stop) },
+    })),
   };
 }
 
 /**
- * Una source GeoJSON necesita datos siempre, también cuando todavía no hay ruta
- * que dibujar: entonces es una colección sin features.
+ * Una línea por leg, con la geometría que ya calculó `legGeometries`. Lo
+ * recorrido y lo pendiente se separan con filtros por `index`, sin tocar los
+ * datos: la ruta hasta la parada N son los N primeros features.
  */
-export function lineCollection(line: Feature<LineString> | null): FeatureCollection<LineString> {
-  return { type: 'FeatureCollection', features: line === null ? [] : [line] };
+export function legsCollection(
+  trip: Trip,
+  geometries: readonly Position[][],
+): FeatureCollection<LineString, LegProperties> {
+  const colors = chapterColors(trip);
+
+  return {
+    type: 'FeatureCollection',
+    features: geometries.map((coordinates, index) => {
+      const to = trip.stops[index + 1];
+      if (to === undefined) {
+        throw new Error(`El leg ${index} no tiene parada de llegada: hay más legs que paradas.`);
+      }
+      return {
+        type: 'Feature',
+        geometry: { type: 'LineString', coordinates },
+        properties: { index, color: colorOf(colors, to) },
+      };
+    }),
+  };
 }
 
 /**

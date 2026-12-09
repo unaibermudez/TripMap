@@ -1,0 +1,191 @@
+import type { MapLibreMap } from 'maplibre-gl';
+import { LABEL_FONT_STACK, type MapPalette } from '@/lib/basemap';
+
+/** `maplibre-gl` no reexporta los tipos del style-spec, así que se sacan de las firmas. */
+type StyleSpec = Exclude<NonNullable<Parameters<MapLibreMap['setStyle']>[0]>, string>;
+export type LayerSpec = StyleSpec['layers'][number];
+export type Filter = NonNullable<Parameters<MapLibreMap['setFilter']>[1]>;
+type CirclePaint = NonNullable<Extract<LayerSpec, { type: 'circle' }>['paint']>;
+type ColorValue = NonNullable<CirclePaint['circle-color']>;
+
+export const SOURCE_LEGS = 'trip-legs';
+export const SOURCE_STOPS = 'trip-stops';
+
+export const LAYER = {
+  casing: 'trip-legs-casing',
+  pendingLegs: 'trip-legs-pending',
+  travelledLegs: 'trip-legs-travelled',
+  halo: 'trip-stop-halo',
+  visitedStops: 'trip-stops-visited',
+  pendingStops: 'trip-stops-pending',
+  currentStop: 'trip-stop-current',
+  label: 'trip-stop-label',
+} as const;
+
+type LayerId = (typeof LAYER)[keyof typeof LAYER];
+/** Las capas que cambian con la parada actual: todas menos el casing. */
+type IndexedLayerId = Exclude<LayerId, typeof LAYER.casing>;
+
+/** Las capas de paradas que responden al ratón. */
+export const STOP_LAYER_IDS: readonly string[] = [
+  LAYER.visitedStops,
+  LAYER.pendingStops,
+  LAYER.currentStop,
+];
+
+const STOP_RADIUS = 4.5;
+const CURRENT_RADIUS = 7.5;
+const HALO_RADIUS = 15;
+
+const byIndex = (operator: '<' | '>' | '>=' | '==', index: number): Filter => [
+  operator,
+  ['get', 'index'],
+  index,
+];
+
+/**
+ * Filtro de cada capa que depende de la parada actual. Cambiar de parada es
+ * aplicar estos filtros, sin volver a cargar datos: el leg `k` está recorrido
+ * cuando `k < index`, igual que las paradas visitadas.
+ */
+export function filtersFor(index: number): Record<IndexedLayerId, Filter> {
+  return {
+    [LAYER.pendingLegs]: byIndex('>=', index),
+    [LAYER.travelledLegs]: byIndex('<', index),
+    [LAYER.halo]: byIndex('==', index),
+    [LAYER.visitedStops]: byIndex('<', index),
+    [LAYER.pendingStops]: byIndex('>', index),
+    [LAYER.currentStop]: byIndex('==', index),
+    [LAYER.label]: byIndex('==', index),
+  };
+}
+
+/**
+ * Los features llevan el color del capítulo tal cual; la paleta decide con qué
+ * color se pinta en este fondo. Como los capítulos son pocos, se traduce con un
+ * `match` en vez de guardar en los datos un color por basemap.
+ */
+function chapterColor(palette: MapPalette, chapterColors: readonly string[]): ColorValue {
+  const pairs = [...new Set(chapterColors)].flatMap((color) => [color, palette.chapterColor(color)]);
+  const [label, output, ...rest] = pairs;
+  if (label === undefined || output === undefined) return ['get', 'color'];
+  return ['match', ['get', 'color'], label, output, ...rest, ['get', 'color']];
+}
+
+/**
+ * Capas del viaje, de abajo arriba: casing, tramos recorridos, tramos
+ * pendientes, halo de la actual, paradas visitadas, pendientes, la actual y su
+ * nombre. Lo pendiente va sobre lo recorrido para que no desaparezca cuando la
+ * ruta vuelve por donde ya pasó. Todo son capas circle, line y symbol sobre las dos sources GeoJSON,
+ * nunca marcadores de DOM (§2.5).
+ */
+export function tripLayers(
+  palette: MapPalette,
+  chapterColors: readonly string[],
+  currentIndex: number,
+): LayerSpec[] {
+  const color = chapterColor(palette, chapterColors);
+  const filters = filtersFor(currentIndex);
+  const lineLayout = { 'line-cap': 'round', 'line-join': 'round' } as const;
+
+  return [
+    {
+      id: LAYER.casing,
+      type: 'line',
+      source: SOURCE_LEGS,
+      layout: lineLayout,
+      paint: { 'line-color': palette.casing, 'line-width': 6 },
+    },
+    {
+      id: LAYER.travelledLegs,
+      type: 'line',
+      source: SOURCE_LEGS,
+      filter: filters[LAYER.travelledLegs],
+      layout: lineLayout,
+      paint: { 'line-color': color, 'line-width': 3.5 },
+    },
+    {
+      id: LAYER.pendingLegs,
+      type: 'line',
+      source: SOURCE_LEGS,
+      filter: filters[LAYER.pendingLegs],
+      layout: lineLayout,
+      // El dasharray va en múltiplos del ancho: un trazo nulo con remate
+      // redondo se ve como un punto.
+      paint: { 'line-color': palette.pending, 'line-width': 2, 'line-dasharray': [0, 3] },
+    },
+    {
+      id: LAYER.halo,
+      type: 'circle',
+      source: SOURCE_STOPS,
+      filter: filters[LAYER.halo],
+      paint: {
+        'circle-radius': HALO_RADIUS,
+        'circle-opacity': 0,
+        'circle-stroke-color': color,
+        'circle-stroke-width': 1.5,
+        'circle-stroke-opacity': 0.75,
+      },
+    },
+    {
+      id: LAYER.visitedStops,
+      type: 'circle',
+      source: SOURCE_STOPS,
+      filter: filters[LAYER.visitedStops],
+      paint: {
+        'circle-radius': STOP_RADIUS,
+        'circle-color': color,
+        'circle-stroke-color': palette.stopStroke,
+        'circle-stroke-width': 2,
+      },
+    },
+    {
+      id: LAYER.pendingStops,
+      type: 'circle',
+      source: SOURCE_STOPS,
+      filter: filters[LAYER.pendingStops],
+      paint: {
+        'circle-radius': STOP_RADIUS,
+        'circle-color': palette.pendingFill,
+        'circle-stroke-color': palette.pendingStroke,
+        'circle-stroke-width': 2,
+      },
+    },
+    {
+      id: LAYER.currentStop,
+      type: 'circle',
+      source: SOURCE_STOPS,
+      filter: filters[LAYER.currentStop],
+      paint: {
+        'circle-radius': CURRENT_RADIUS,
+        'circle-color': color,
+        'circle-stroke-color': palette.stopStroke,
+        'circle-stroke-width': 2,
+      },
+    },
+    {
+      id: LAYER.label,
+      type: 'symbol',
+      source: SOURCE_STOPS,
+      filter: filters[LAYER.label],
+      layout: {
+        'text-field': ['get', 'name'],
+        'text-font': [...LABEL_FONT_STACK],
+        'text-size': 14,
+        // Sin esto MapLibre parte en dos líneas los nombres de más de 10 em.
+        'text-max-width': 100,
+        // A la derecha del marcador, fuera del halo.
+        'text-anchor': 'left',
+        'text-offset': [1.6, 0],
+        // Es la parada que se está mirando: se muestra aunque tape rótulos del fondo.
+        'text-allow-overlap': true,
+        'text-ignore-placement': true,
+      },
+      paint: {
+        'text-color': palette.labelText,
+        'text-halo-color': palette.labelHalo,
+        'text-halo-width': 2,
+      },
+    },
+  ];
+}

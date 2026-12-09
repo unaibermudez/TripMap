@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BASEMAP_LIST, basemapById, DEFAULT_BASEMAP_ID } from '@/lib/basemap';
+import { BASEMAP_LIST, basemapById, DEFAULT_BASEMAP_ID, GLYPHS_URL } from '@/lib/basemap';
+import { contrastRatio } from '@/lib/color';
 
 describe('catálogo de basemaps', () => {
   it('empieza en el satélite', () => {
@@ -24,29 +25,34 @@ describe('catálogo de basemaps', () => {
     }
   });
 
-  it('pinta la ruta de un color distinto en cada uno', () => {
-    const positron = basemapById('positron');
-    const satellite = basemapById('satellite');
+  it('cada fondo tiene su paleta para la ruta y las paradas', () => {
+    const positron = basemapById('positron').palette;
+    const satellite = basemapById('satellite').palette;
 
-    expect(satellite.routeColor).not.toBe(positron.routeColor);
-    expect(satellite.travelledColor).not.toBe(positron.travelledColor);
-  });
-
-  it('no pinta la ruta del satélite en blanco, que es el color de las fronteras', () => {
-    const satellite = basemapById('satellite');
-
-    for (const color of [satellite.routeColor, satellite.travelledColor]) {
-      expect(Math.min(...channels(color)), `"${color}" es casi blanco`).toBeLessThan(0xdd);
-    }
+    expect(satellite.casing).not.toBe(positron.casing);
+    expect(satellite.pending).not.toBe(positron.pending);
   });
 });
 
-/** Los tres canales de un color `#rrggbb`, que es como los escribe el catálogo. */
-function channels(color: string): number[] {
-  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color);
-  if (match === null) throw new Error(`"${color}" no es un color hex de seis dígitos.`);
-  return match.slice(1).map((part) => Number.parseInt(part, 16));
-}
+describe('paleta del mapa', () => {
+  // Colores de capítulo claros y oscuros, como los que trae el fixture.
+  const chapterColors = ['#E2B35C', '#7FB8A4', '#F4F7F8', '#2563EB', '#C2410C'];
+
+  it('en el satélite deja el color del capítulo tal cual', () => {
+    const { palette } = basemapById('satellite');
+
+    for (const color of chapterColors) expect(palette.chapterColor(color)).toBe(color);
+  });
+
+  it('en Positron oscurece el color del capítulo hasta 3:1 sobre blanco', () => {
+    const { palette } = basemapById('positron');
+
+    for (const color of chapterColors) {
+      const mapped = palette.chapterColor(color);
+      expect(contrastRatio(mapped, '#FFFFFF'), `"${color}" → "${mapped}"`).toBeGreaterThanOrEqual(3);
+    }
+  });
+});
 
 describe('style de Positron', () => {
   it('es la URL del style JSON de Carto, sin token', () => {
@@ -57,13 +63,13 @@ describe('style de Positron', () => {
 });
 
 describe('style de satélite', () => {
-  it('es un style raster completo, sin dependencias de glyphs ni sprite', () => {
+  it('es un style raster completo, con glyphs para la etiqueta y sin sprite', () => {
     const { style } = basemapById('satellite');
     expect(typeof style).not.toBe('string');
     if (typeof style === 'string') return;
 
     expect(style.version).toBe(8);
-    expect(style.glyphs).toBeUndefined();
+    expect(style.glyphs).toBe(GLYPHS_URL);
     expect(style.sprite).toBeUndefined();
     expect(style.layers.length).toBeGreaterThan(0);
     for (const layer of style.layers) {

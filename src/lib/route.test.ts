@@ -1,12 +1,10 @@
-import type { Feature, LineString, Position } from 'geojson';
+import type { Position } from 'geojson';
 import { describe, expect, it } from 'vitest';
 import { trip as fixture } from '@/data';
 import { loadTrip } from '@/lib/loader';
 import {
   chapterBounds,
   legGeometries,
-  partialRouteLine,
-  routeLine,
   tripBounds,
   type RoadRouteTable,
 } from '@/lib/route';
@@ -70,11 +68,6 @@ function geometryAt(geometries: readonly Position[][], index: number): Position[
   const geometry = geometries[index];
   if (geometry === undefined) throw new Error(`No hay geometría para el leg ${index}.`);
   return geometry;
-}
-
-function coordinatesOf(line: Feature<LineString> | null): Position[] {
-  if (line === null) throw new Error('Se esperaba una línea y no la hay.');
-  return line.geometry.coordinates;
 }
 
 function xy(position: Position | undefined): Coords {
@@ -229,88 +222,6 @@ describe('legGeometries — tabla de rutas por carretera (§9)', () => {
 
     expect(coordinates).not.toContainEqual([5, -8]);
     expect(coordinates.length).toBeGreaterThan(3);
-  });
-});
-
-describe('routeLine', () => {
-  it('va de la primera a la última parada pasando por todas', () => {
-    const trip = makeTrip();
-    const coordinates = coordinatesOf(routeLine(legGeometries(trip)));
-
-    expect(coordinates.at(0)).toEqual(stopAt(trip, 0).coords);
-    expect(coordinates.at(-1)).toEqual(stopAt(trip, trip.stops.length - 1).coords);
-
-    for (const stop of trip.stops) {
-      const found = coordinates.some((position) => {
-        const [x, y] = xy(position);
-        return x === stop.coords[0] && y === stop.coords[1];
-      });
-      expect(found).toBe(true);
-    }
-  });
-
-  it('no repite el punto de unión entre legs', () => {
-    const geometries = legGeometries(makeTrip());
-    const coordinates = coordinatesOf(routeLine(geometries));
-
-    const total = geometries.reduce((sum, geometry) => sum + geometry.length, 0);
-    expect(coordinates).toHaveLength(total - (geometries.length - 1));
-
-    for (const [index, position] of coordinates.entries()) {
-      if (index === 0) continue;
-      expect(position).not.toEqual(coordinates[index - 1]);
-    }
-  });
-
-  it('devuelve null si el viaje no tiene legs', () => {
-    expect(routeLine([])).toBeNull();
-  });
-});
-
-describe('partialRouteLine', () => {
-  it('en la parada 0 no hay nada recorrido', () => {
-    expect(partialRouteLine(legGeometries(makeTrip()), 0)).toBeNull();
-  });
-
-  it('hasta la parada N es la concatenación de los N primeros legs', () => {
-    const geometries = legGeometries(makeTrip());
-    const coordinates = coordinatesOf(partialRouteLine(geometries, 2));
-
-    expect(coordinates.at(0)).toEqual(geometryAt(geometries, 0).at(0));
-    expect(coordinates.at(-1)).toEqual(geometryAt(geometries, 1).at(-1));
-  });
-
-  it('acaba exactamente en la parada activa', () => {
-    const trip = makeTrip();
-    const geometries = legGeometries(trip);
-
-    for (const index of trip.stops.keys()) {
-      if (index === 0) continue;
-      const coordinates = coordinatesOf(partialRouteLine(geometries, index));
-      expect(coordinates.at(-1)).toEqual(stopAt(trip, index).coords);
-    }
-  });
-
-  it('es siempre un prefijo de la ruta completa (§2.6)', () => {
-    const geometries = legGeometries(makeTrip());
-    const full = coordinatesOf(routeLine(geometries));
-
-    for (let index = 1; index <= geometries.length; index += 1) {
-      const partial = coordinatesOf(partialRouteLine(geometries, index));
-      expect(full.slice(0, partial.length)).toEqual(partial);
-    }
-  });
-
-  it('en la última parada coincide con la ruta completa', () => {
-    const geometries = legGeometries(makeTrip());
-    expect(partialRouteLine(geometries, geometries.length)).toEqual(routeLine(geometries));
-  });
-
-  it('recorta los índices fuera de rango', () => {
-    const geometries = legGeometries(makeTrip());
-
-    expect(partialRouteLine(geometries, geometries.length + 5)).toEqual(routeLine(geometries));
-    expect(partialRouteLine(geometries, -3)).toBeNull();
   });
 });
 

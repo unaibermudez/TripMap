@@ -88,3 +88,39 @@ Decisiones del autor:
   moviendo de parada y que Esc sin galería no hace nada. Queda anotado para el
   paso 7: el listener global no mira `defaultPrevented`, así que la galería no
   debe tratar las flechas por su cuenta.
+
+### Paso 3
+
+- **Paleta por basemap** en `src/lib/basemap.ts`: sustituye a `routeColor` y
+  `travelledColor`. En satélite, casing oscuro, ruta pendiente blanquecina
+  punteada y recorrida en el color del capítulo. En Positron, casing blanco,
+  pendiente `#5B6B71` y el color del capítulo oscurecido con
+  `darkenForContrast` hasta 3:1 sobre blanco (`#E2B35C→#C28A23`,
+  `#8EC9D6→#42A0B5`). Esto revierte los colores violeta/ámbar de §3.8.
+- **Glyphs en el satélite**: `GLYPHS_URL` apunta al servidor de Carto sin
+  versión y `LABEL_FONT_STACK` es `Montserrat SemiBold, Open Sans Bold, Noto
+  Sans Regular`; comprobado con curl (200). La etiqueta del mapa usa Montserrat
+  y no Schibsted Grotesk: es una limitación de los glyphs, aceptada.
+- **Datos**: `legsCollection` da una línea por tramo con `{index, color}`, en el
+  color del capítulo de la parada de llegada. Se retiran `routeLine`,
+  `partialRouteLine` y `lineCollection`; el invariante del prefijo de N tramos
+  pasa a los tests de `legsCollection`.
+- **Capas** (`src/lib/mapLayers.ts`, nuevo): `tripLayers(palette,
+  chapterColors, i)` y `filtersFor(i)`. Orden: casing, recorrida, pendiente,
+  halo, visitadas, pendientes, actual y etiqueta. La pendiente va encima de la
+  recorrida para que se vea cuando la ruta vuelve sobre sus pasos (Gullfoss →
+  Úthlíð). Puntos con `line-dasharray [0, 3]`; etiqueta a la derecha del
+  marcador, en una línea (`text-max-width` 100). En Positron el color se
+  traduce con un `match` sobre los colores de capítulo, así que los datos no
+  dependen del basemap; por eso `tripLayers` recibe un argumento más que en el
+  plan.
+- **MapView**: al cambiar de parada solo hace `setFilter`. Al cambiar de
+  basemap reaplica los filtros sin volver a volar, así que respeta el
+  desplazamiento del usuario.
+- **Validación**: typecheck, 236 tests, build y e2e (7 en verde y 1 omitido)
+  sin errores de consola; glyphs con 200 y etiqueta renderizada en los dos
+  basemaps. La validación visual pidió cuatro ajustes (etiqueta partida, rayas
+  en vez de puntos, tramo de vuelta tapado y vuelo al cambiar de basemap), ya
+  corregidos en una ronda. Queda sin hacer, a propósito, darle la vuelta a la
+  etiqueta cuando la parada cae cerca de la tarjeta: con el padding de cámara
+  del paso 5 no debería hacer falta.
