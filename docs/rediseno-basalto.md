@@ -512,3 +512,51 @@ Decisiones del autor:
   dentro del `figure` (con el pie lejos de la foto en móvil). El de quitar el
   hueco de 2 px al filo de las inactivas en la tarjeta no se aplicó: en Main
   lo tienen.
+
+### Paso 8 (a medias, sin validar)
+
+- **Hecho**: `src/components/GalleryMinimap.tsx`, un segundo MapLibre no
+  interactivo dentro de la galería, solo en la disposición `gallery-wide`
+  (`isGalleryWide` en `src/lib/layout.ts`), con atribución propia, nombre
+  accesible «Ubicación de <parada> en el mapa» y `map.remove()` al desmontar.
+  En `src/lib/mapLayers.ts`, `SOURCE_MINIMAP`, `MINIMAP_ZOOM` (9,3) y
+  `minimapLayers(palette, color)`: halo de radio 13 y punto de radio 6, como en
+  Galeria. Typecheck y 302 tests en verde.
+- **Sin comprobar**: no se ha pasado el e2e ni la validación visual ni la
+  técnica.
+
+## Pendiente
+
+1. **Cerrar el paso 8**:
+   - Acotar en el e2e de la galería los localizadores que con el minimapa
+     encuentran dos elementos (`canvas.maplibregl-canvas`,
+     `.maplibregl-ctrl-attrib` y `figcaption`) al mapa principal y a la figura
+     de la foto.
+   - Añadir los asserts del plan: dos canvas con la galería abierta en
+     escritorio, uno al cerrarla, uno tras abrir y cerrar cinco veces (el
+     contexto WebGL se libera: `isContextLost()` tras `remove()`), ninguno de
+     más en móvil, y la atribución del minimapa legible y dentro de la
+     ventana.
+   - Comprobar el zoom contra `Galeria.png` (parece más cerca de 8,5–9 que de
+     9,3) y que el mapa, creado con el diálogo aún cerrado (0×0), se
+     redimensiona bien al abrirse.
+   - Validación técnica y visual, y commit.
+2. **Paso 9, documentación y pasada final**:
+   - `docs/SPEC.md`: §1 y §3 (estado nuevo: `isOverview`, `photoIndex`,
+     `isGalleryOpen`, `openStory`), §3.4 (encuadres, vista general,
+     `cameraPadding`, atribución abajo a la izquierda, halo y etiqueta), §3.5
+     (marcas `aria-hidden`, días, teclado en `App`), §3.6 entera (tarjeta
+     flotante, hoja superpuesta con asa, alturas), §3.7 (capturas `ref-*`,
+     solapes, consola), §3.8 (colores por capítulo y tramo, variante oscura en
+     Positron, punteado, glyphs, velo del satélite), §4 (`Trip.title` y
+     `Photo.focus`), §6 (Fonts API, eje `opsz`), §7 (SLICE 10 «Rediseño
+     Basalto») y §8 (sin transiciones).
+   - `README.md` y una `docs/captura.png` nueva.
+   - Revisión final de todo el diff y recorrido manual de las 9 paradas en
+     `npm run preview`.
+3. **Notas para el autor**:
+   - El Playwright del repo pide `chromium_headless_shell-1234` y en esta
+     máquina solo está el 1243: hace falta `npx playwright install` para que
+     `npm run test:e2e` funcione sin la config temporal.
+   - Fuera del diseño: el `‹` al capítulo anterior en el raíl de móvil, la
+     galería de móvil y la vista general de móvil.

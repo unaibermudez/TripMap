@@ -6,6 +6,7 @@ import {
   galleryLabel,
   galleryThumbLabel,
   legendDetail,
+  minimapLabel,
   photoAlt,
   photoLabel,
   stepTargets,
@@ -93,6 +94,10 @@ describe('photoLabel y photoAlt', () => {
 describe('textos de la galería', () => {
   it('el nombre del diálogo dice de qué parada son las fotos', () => {
     expect(galleryLabel('Þingvellir')).toBe('Fotos de Þingvellir');
+  });
+
+  it('el minimapa de la galería se nombra por la parada', () => {
+    expect(minimapLabel('Þingvellir')).toBe('Ubicación de Þingvellir en el mapa');
   });
 
   it('el contador numera desde 1, sin ceros delante', () => {

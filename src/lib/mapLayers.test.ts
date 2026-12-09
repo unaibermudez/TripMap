@@ -3,6 +3,8 @@ import { basemapById, LABEL_FONT_STACK } from '@/lib/basemap';
 import {
   filtersFor,
   LAYER,
+  minimapLayers,
+  SOURCE_MINIMAP,
   SOURCE_LEGS,
   SOURCE_STOPS,
   STOP_LAYER_IDS,
@@ -187,5 +189,31 @@ describe('filtersFor', () => {
 
     expect(matching(filters[LAYER.halo], STOPS)).toEqual([3]);
     expect(matching(filters[LAYER.label], STOPS)).toEqual([3]);
+  });
+});
+
+describe('minimapLayers', () => {
+  it('pinta halo y punto en el color del capítulo, sobre la source del minimapa', () => {
+    const layers = minimapLayers(basemapById('satellite').palette, '#E2B35C');
+    expect(layers.map((layer) => layer.id)).toEqual(['minimap-halo', 'minimap-stop']);
+    for (const layer of layers) {
+      expect(layer.type).toBe('circle');
+      expect('source' in layer && layer.source).toBe(SOURCE_MINIMAP);
+    }
+    expect(layers[0]?.paint).toMatchObject({ 'circle-radius': 13, 'circle-stroke-color': '#E2B35C' });
+    expect(layers[1]?.paint).toMatchObject({
+      'circle-radius': 6,
+      'circle-color': '#E2B35C',
+      'circle-stroke-color': '#0C1215',
+    });
+  });
+
+  it('en Positron oscurece el color del capítulo, como en el mapa grande', () => {
+    const positron = basemapById('positron').palette;
+    const [halo, stop] = minimapLayers(positron, '#E2B35C');
+    const dark = positron.chapterColor('#E2B35C');
+    expect(dark).not.toBe('#E2B35C');
+    expect(halo?.paint).toMatchObject({ 'circle-stroke-color': dark });
+    expect(stop?.paint).toMatchObject({ 'circle-color': dark, 'circle-stroke-color': '#FFFFFF' });
   });
 });

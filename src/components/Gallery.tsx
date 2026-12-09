@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { GalleryMinimap } from '@/components/GalleryMinimap';
 import { GalleryThumbs } from '@/components/GalleryThumbs';
 import { withBase } from '@/lib/assets';
 import { formatDateRange } from '@/lib/dates';
@@ -119,10 +120,10 @@ function StepButton({ direction, enabled }: StepButtonProps) {
 /**
  * Lo que se ve con la galería abierta. En escritorio, como en el diseño:
  * cabecera, foto entera de margen a margen con las flechas a los lados, pie con
- * la fecha y miniaturas; abajo a la derecha queda el hueco del minimapa (paso
- * 8). En móvil (y en un móvil apaisado, que no tiene alto para lo anterior),
- * sin diseño: cabecera, foto con el pie justo debajo, centradas en el hueco, y
- * miniaturas; sin flechas laterales, las fotos se pasan con las miniaturas.
+ * la fecha y miniaturas; abajo a la derecha, el minimapa. En móvil (y en un
+ * móvil apaisado, que no tiene alto para lo anterior), sin diseño: cabecera,
+ * foto con el pie justo debajo, centradas en el hueco, y miniaturas; sin
+ * flechas laterales ni minimapa, las fotos se pasan con las miniaturas.
  */
 function GalleryContent() {
   const stop = useTripStore(selectCurrentStop);
@@ -188,8 +189,8 @@ function GalleryContent() {
           />
         </div>
         {/* Siempre está, aunque no haya pie, para que las miniaturas no salten.
-            En escritorio se para antes del hueco del minimapa (paso 8): 240 px
-            contra el margen derecho. Si el pie no cabe en su fila (en
+            En escritorio se para antes del minimapa: 240 px contra el margen
+            derecho. Si el pie no cabe en su fila (en
             escritorio estrecho), la fila crece y la foto encoge; el relleno de
             abajo lo separa del anillo de la miniatura activa. */}
         <figcaption className="mt-3 flex shrink-0 flex-wrap items-baseline gap-x-4 gap-y-1 gallery-wide:mt-5 gallery-wide:mr-72 gallery-wide:ml-24 gallery-wide:min-h-14 gallery-wide:content-start gallery-wide:pb-3">
@@ -212,6 +213,7 @@ function GalleryContent() {
       <StepButton direction="prev" enabled={photoIndex > 0} />
       <StepButton direction="next" enabled={photoIndex < total - 1} />
       <GalleryThumbs />
+      <GalleryMinimap />
     </div>
   );
 }

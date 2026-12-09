@@ -93,6 +93,18 @@ export function isMobileWidth(width: number): boolean {
   return width < MOBILE_MAX_WIDTH;
 }
 
+/** Alto mínimo de la disposición de escritorio de la galería. */
+export const GALLERY_WIDE_MIN_HEIGHT = 600;
+
+/**
+ * La variante `gallery-wide` de global.css (768 de ancho y 600 de alto), para
+ * lo que no se puede decidir con CSS: el minimapa, que fuera de ella no debe ni
+ * crear su contexto WebGL.
+ */
+export function isGalleryWide(width: number, height: number): boolean {
+  return !isMobileWidth(width) && height >= GALLERY_WIDE_MIN_HEIGHT;
+}
+
 /** Escritorio con la barra en la fila del título. */
 export function isWideWidth(width: number): boolean {
   return width >= WIDE_MIN_WIDTH;

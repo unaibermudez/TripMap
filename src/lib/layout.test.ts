@@ -4,6 +4,7 @@ import {
   desktopTopInset,
   focusZoom,
   growPadding,
+  isGalleryWide,
   isMobileWidth,
   isWideWidth,
   layoutCssVars,
@@ -218,5 +219,16 @@ describe('layoutCssVars', () => {
 
   it('la hoja de móvil no depende de la vista general', () => {
     expect(layoutCssVars(OVERVIEW)['--sheet-h']).toBe('var(--sheet-collapsed)');
+  });
+});
+
+describe('isGalleryWide', () => {
+  it('pide 768 de ancho y 600 de alto, como la variante gallery-wide', () => {
+    expect(isGalleryWide(1440, 900)).toBe(true);
+    expect(isGalleryWide(768, 600)).toBe(true);
+    expect(isGalleryWide(767, 900)).toBe(false);
+    // Un móvil apaisado tiene el ancho, pero no el alto.
+    expect(isGalleryWide(844, 390)).toBe(false);
+    expect(isGalleryWide(390, 844)).toBe(false);
   });
 });

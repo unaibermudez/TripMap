@@ -189,3 +189,47 @@ export function tripLayers(
     },
   ];
 }
+
+export const SOURCE_MINIMAP = 'minimap-stop';
+
+/**
+ * Zoom del minimapa de la galería. En Galeria, a 240×150, la punta norte de
+ * Þingvallavatn queda unos 20 px por debajo de Þingvellir, a unos 3 km: unos
+ * 170 m por píxel, unos 40 km de ancho.
+ * Fijo: el minimapa sitúa la parada, no la encuadra con sus vecinas.
+ */
+export const MINIMAP_ZOOM = 8.6;
+
+/**
+ * Las dos capas del minimapa: el halo y el punto de la parada, como en
+ * Galeria (13 y 6 px de radio). Una sola parada, así que el color del
+ * capítulo va ya resuelto para este fondo, sin `match`.
+ */
+export function minimapLayers(palette: MapPalette, chapterHex: string): LayerSpec[] {
+  const color = palette.chapterColor(chapterHex);
+  return [
+    {
+      id: 'minimap-halo',
+      type: 'circle',
+      source: SOURCE_MINIMAP,
+      paint: {
+        'circle-radius': 13,
+        'circle-opacity': 0,
+        'circle-stroke-color': color,
+        'circle-stroke-width': 1.5,
+        'circle-stroke-opacity': 0.8,
+      },
+    },
+    {
+      id: 'minimap-stop',
+      type: 'circle',
+      source: SOURCE_MINIMAP,
+      paint: {
+        'circle-radius': 6,
+        'circle-color': color,
+        'circle-stroke-color': palette.stopStroke,
+        'circle-stroke-width': 2,
+      },
+    },
+  ];
+}

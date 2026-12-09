@@ -477,14 +477,15 @@ test.describe('galería a pantalla completa', () => {
     const historyLength = await page.evaluate(() => window.history.length);
 
     const tripTitle = page.getByText('Islandia', { exact: true });
-    const attribution = page.locator('.maplibregl-ctrl-attrib');
+    // Los del mapa grande: en escritorio la galería trae su minimapa.
+    const attribution = page.locator('.maplibregl-ctrl-attrib:not(dialog *)');
     await expect(tripTitle).toBeVisible();
 
     await fullscreen.click();
     await expect(gallery).toBeVisible();
     // Detrás del velo solo queda el mapa, como en el diseño: sin placas, pero
     // con su atribución.
-    await expect(page.locator('canvas.maplibregl-canvas')).toBeVisible();
+    await expect(page.locator('canvas.maplibregl-canvas:not(dialog *)')).toBeVisible();
     await expect(tripTitle).toBeHidden();
     await expect(attribution).toBeVisible();
     await expect(gallery.getByRole('heading', { level: 1, name: 'Þingvellir' })).toBeVisible();
@@ -521,11 +522,14 @@ test.describe('galería a pantalla completa', () => {
       gallery.getByRole('figure', { name: /^La falla entre placas, con el lago y las montañas detrás/ }),
     ).toBeVisible();
     // Nada se sale de la ventana; la tira de miniaturas se desplaza por dentro.
+    const photoFigure = gallery.locator('figure').first();
+    const minimap = gallery.getByRole('figure', { name: 'Þingvellir 64,27° N · 21,12° O' });
     for (const [nombre, locator] of Object.entries({
       cabecera: gallery.locator('header'),
-      foto: gallery.locator('figure img'),
-      pie: gallery.locator('figcaption'),
+      foto: photoFigure.locator('img'),
+      pie: photoFigure.locator('figcaption'),
       miniaturas: thumbs.first().locator('..'),
+      ...(desktop ? { minimapa: minimap } : {}),
     })) {
       const box = await boxOf(locator, nombre);
       expect(box.x, `${nombre} se sale por la izquierda`).toBeGreaterThanOrEqual(0);
@@ -537,8 +541,29 @@ test.describe('galería a pantalla completa', () => {
         (page.viewportSize()?.height ?? 0) + 1,
       );
     }
+    // El minimapa, abajo a la derecha, no pisa ni el pie ni las miniaturas.
+    if (desktop) {
+      const map = await boxOf(minimap, 'minimapa');
+      for (const [nombre, locator] of Object.entries({
+        pie: photoFigure.locator('figcaption'),
+        miniaturas: thumbs.first().locator('..'),
+      })) {
+        expect(intersects(map, await boxOf(locator, nombre)), `el minimapa pisa ${nombre}`).toBe(false);
+      }
+    }
     // Sin el ratón encima de «Foto siguiente», que saldría con su fondo de hover.
     await page.mouse.move(0, 0);
+    if (desktop) {
+      // El minimapa es otro MapLibre: se espera a que pinte sus teselas.
+      const minimapCanvas = gallery.getByRole('region', { name: 'Ubicación de Þingvellir en el mapa' });
+      await expect
+        .poll(async () => (await minimapCanvas.screenshot()).byteLength, {
+          message: 'el minimapa parece en blanco',
+          timeout: 30_000,
+        })
+        .toBeGreaterThan(CANVAS_BLANK_BYTES / 4);
+      await page.waitForLoadState('networkidle');
+    }
     await shoot(page, testInfo, 'ref-galeria');
 
     // Sin dar la vuelta en los extremos.
@@ -594,6 +619,43 @@ test.describe('galería a pantalla completa', () => {
     // Cerrada, las flechas vuelven a mover de parada.
     await page.keyboard.press('ArrowRight');
     await expect(page).toHaveURL(/\?stop=gullfoss$/);
+  });
+
+  test('el minimapa se crea al abrir y se quita al cerrar, solo en escritorio', async ({
+    page,
+  }, testInfo) => {
+    const desktop = testInfo.project.name === 'escritorio';
+    await page.setViewportSize(desktop ? { width: 1440, height: 900 } : { width: 390, height: 844 });
+    await openTrip(page, '?stop=thingvellir');
+    const panel = page.getByRole('complementary', { name: 'Detalle de la parada' });
+    if (!desktop) await page.getByRole('button', { name: 'Desplegar el relato' }).click();
+    const fullscreen = panel.getByRole('button', { name: 'Ver las fotos a pantalla completa' });
+    const gallery = page.getByRole('dialog', { name: 'Fotos de Þingvellir' });
+    const minimap = gallery.getByRole('region', { name: 'Ubicación de Þingvellir en el mapa' });
+    const canvases = () => page.evaluate(() => document.querySelectorAll('canvas').length);
+
+    expect(await canvases()).toBe(1);
+    // Cada cierre tiene que soltar su contexto WebGL: si no, se acumulan.
+    for (let i = 0; i < 5; i++) {
+      await fullscreen.click();
+      await expect(gallery).toBeVisible();
+      if (desktop) {
+        await expect(minimap).toBeVisible();
+        // La atribución del basemap también en el minimapa (§2.3).
+        await expect(gallery.locator('.maplibregl-ctrl-attrib')).toBeVisible();
+        await expect(gallery.getByRole('link', { name: /Esri/i }).first()).toBeVisible({
+          timeout: 30_000,
+        });
+        expect(await canvases()).toBe(2);
+      } else {
+        // En móvil no hay minimapa, ni siquiera oculto.
+        await expect(minimap).toHaveCount(0);
+        expect(await canvases()).toBe(1);
+      }
+      await page.keyboard.press('Escape');
+      await expect(gallery).toBeHidden();
+      expect(await canvases()).toBe(1);
+    }
   });
 
   test('en móvil la miniatura activa se ve siempre, y apaisado sigue siendo móvil', async ({

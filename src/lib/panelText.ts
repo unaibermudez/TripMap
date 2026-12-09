@@ -54,6 +54,11 @@ export function galleryLabel(stopName: string): string {
   return `Fotos de ${stopName}`;
 }
 
+/** "Ubicación de Þingvellir en el mapa": el nombre del minimapa de la galería. */
+export function minimapLabel(stopName: string): string {
+  return `Ubicación de ${stopName} en el mapa`;
+}
+
 /** "Foto 3 de 6": el contador de la cabecera de la galería. */
 export function galleryCounter(index: number, total: number): string {
   return `Foto ${index + 1} de ${total}`;
