@@ -7,7 +7,14 @@ import {
   type TripStore,
 } from '@/lib/store';
 
-/** Cuatro paradas en dos capítulos: "norte" es a y b, "sur" es c y d. */
+function photos(count: number): { src: string; width: number; height: number }[] {
+  return Array.from({ length: count }, (_, i) => ({ src: `/f${i}.jpg`, width: 4, height: 3 }));
+}
+
+/**
+ * Cuatro paradas en dos capítulos: "norte" es a y b, "sur" es c y d. La a tiene
+ * tres fotos, la c dos, y la b y la d ninguna.
+ */
 function makeStore(): TripStore {
   return createTripStore(
     loadTrip({
@@ -17,9 +24,9 @@ function makeStore(): TripStore {
         { id: 'sur', title: 'Sur', dateStart: '2023-02-01', dateEnd: '2023-02-28', color: '#0f766e' },
       ],
       stops: [
-        { id: 'a', name: 'A', country: 'MA', coords: [0, 0], dateStart: '2023-01-01', chapterId: 'norte', title: 'A', body: '' },
+        { id: 'a', name: 'A', country: 'MA', coords: [0, 0], dateStart: '2023-01-01', chapterId: 'norte', title: 'A', body: '', photos: photos(3) },
         { id: 'b', name: 'B', country: 'MA', coords: [1, 0], dateStart: '2023-01-10', chapterId: 'norte', title: 'B', body: '' },
-        { id: 'c', name: 'C', country: 'MR', coords: [2, 0], dateStart: '2023-02-01', chapterId: 'sur', title: 'C', body: '' },
+        { id: 'c', name: 'C', country: 'MR', coords: [2, 0], dateStart: '2023-02-01', chapterId: 'sur', title: 'C', body: '', photos: photos(2) },
         { id: 'd', name: 'D', country: 'MR', coords: [3, 0], dateStart: '2023-02-10', chapterId: 'sur', title: 'D', body: '' },
       ],
       legs: [
@@ -42,6 +49,14 @@ describe('createTripStore', () => {
     expect(indexOf(store)).toBe(0);
     expect(store.getState().isScrubbing).toBe(false);
     expect(store.getState().isPanelOpen).toBe(false);
+  });
+
+  it('empieza fuera de la vista general, en la primera foto y con la galería cerrada', () => {
+    const store = makeStore();
+
+    expect(store.getState().isOverview).toBe(false);
+    expect(store.getState().photoIndex).toBe(0);
+    expect(store.getState().isGalleryOpen).toBe(false);
   });
 
   it('expone el viaje tal cual', () => {
@@ -123,6 +138,85 @@ describe('goToStop', () => {
     store.getState().goToStop(-1);
     store.getState().goToStop(0);
     expect(listener).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('goToStop y el estado de la parada', () => {
+  it('un cambio de parada vuelve a la primera foto, cierra la galería y sale de la vista general', () => {
+    const store = makeStore();
+    const { setPhoto, openGallery, showOverview, goToStop } = store.getState();
+
+    setPhoto(2);
+    openGallery();
+    showOverview();
+    goToStop(2);
+
+    expect(indexOf(store)).toBe(2);
+    expect(store.getState().photoIndex).toBe(0);
+    expect(store.getState().isGalleryOpen).toBe(false);
+    expect(store.getState().isOverview).toBe(false);
+  });
+
+  it('lo hace con un único aviso', () => {
+    const store = makeStore();
+    store.getState().setPhoto(1);
+    store.getState().openGallery();
+    store.getState().showOverview();
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    store.getState().goToStop(1);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('next, prev y goToChapter también lo hacen', () => {
+    const store = makeStore();
+    const { setPhoto, openGallery, next, prev, goToChapter, goToStop } = store.getState();
+
+    setPhoto(1);
+    openGallery();
+    next();
+    expect(store.getState().photoIndex).toBe(0);
+    expect(store.getState().isGalleryOpen).toBe(false);
+
+    goToStop(2);
+    setPhoto(1);
+    prev();
+    expect(store.getState().photoIndex).toBe(0);
+
+    goToStop(0);
+    store.getState().showOverview();
+    goToChapter('sur');
+    expect(store.getState().isOverview).toBe(false);
+  });
+
+  it('elegir la parada activa desde la vista general solo sale de ella', () => {
+    const store = makeStore();
+    store.getState().setPhoto(2);
+    store.getState().showOverview();
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    store.getState().goToStop(0);
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(store.getState().isOverview).toBe(false);
+    expect(indexOf(store)).toBe(0);
+    expect(store.getState().photoIndex).toBe(2);
+  });
+
+  it('elegir la parada activa fuera de la vista general no avisa ni toca la galería', () => {
+    const store = makeStore();
+    store.getState().setPhoto(1);
+    store.getState().openGallery();
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    store.getState().goToStop(0);
+
+    expect(listener).not.toHaveBeenCalled();
+    expect(store.getState().photoIndex).toBe(1);
+    expect(store.getState().isGalleryOpen).toBe(true);
   });
 });
 
@@ -227,6 +321,234 @@ describe('togglePanel', () => {
 
     store.getState().goToStop(2);
     store.getState().togglePanel();
+    expect(indexOf(store)).toBe(2);
+  });
+});
+
+describe('showOverview y exitOverview', () => {
+  it('entran y salen de la vista general', () => {
+    const store = makeStore();
+
+    store.getState().showOverview();
+    expect(store.getState().isOverview).toBe(true);
+    store.getState().exitOverview();
+    expect(store.getState().isOverview).toBe(false);
+  });
+
+  it('al entrar se recoge la hoja del panel', () => {
+    const store = makeStore();
+
+    store.getState().togglePanel();
+    store.getState().showOverview();
+    expect(store.getState().isPanelOpen).toBe(false);
+  });
+
+  it('no avisan dos veces del mismo estado', () => {
+    const store = makeStore();
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    store.getState().exitOverview();
+    expect(listener).not.toHaveBeenCalled();
+
+    store.getState().showOverview();
+    store.getState().showOverview();
+    store.getState().exitOverview();
+    store.getState().exitOverview();
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it('volver a pedirla con la hoja abierta sí la recoge', () => {
+    const store = makeStore();
+
+    store.getState().showOverview();
+    store.getState().togglePanel();
+    store.getState().showOverview();
+    expect(store.getState().isPanelOpen).toBe(false);
+    expect(store.getState().isOverview).toBe(true);
+  });
+
+  it('no tocan la parada activa ni la foto', () => {
+    const store = makeStore();
+
+    store.getState().setPhoto(2);
+    store.getState().showOverview();
+    store.getState().exitOverview();
+    expect(indexOf(store)).toBe(0);
+    expect(store.getState().photoIndex).toBe(2);
+  });
+});
+
+describe('setPhoto', () => {
+  it('cambia la foto visible', () => {
+    const store = makeStore();
+
+    store.getState().setPhoto(2);
+    expect(store.getState().photoIndex).toBe(2);
+  });
+
+  it('recorta a las fotos de la parada activa y trunca los fraccionarios', () => {
+    const store = makeStore();
+    const { setPhoto } = store.getState();
+
+    setPhoto(99);
+    expect(store.getState().photoIndex).toBe(2);
+    setPhoto(-3);
+    expect(store.getState().photoIndex).toBe(0);
+    setPhoto(1.7);
+    expect(store.getState().photoIndex).toBe(1);
+  });
+
+  it('ignora los índices que no son números', () => {
+    const store = makeStore();
+    const { setPhoto } = store.getState();
+
+    setPhoto(1);
+    setPhoto(Number.NaN);
+    setPhoto(Number.NEGATIVE_INFINITY);
+    expect(store.getState().photoIndex).toBe(1);
+  });
+
+  it('no hace nada en una parada sin fotos', () => {
+    const store = makeStore();
+    store.getState().goToStop(1);
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    store.getState().setPhoto(1);
+    expect(store.getState().photoIndex).toBe(0);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('no avisa si la foto no cambia', () => {
+    const store = makeStore();
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    store.getState().setPhoto(0);
+    store.getState().setPhoto(-1);
+    expect(listener).not.toHaveBeenCalled();
+
+    store.getState().setPhoto(1);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('nextPhoto y prevPhoto', () => {
+  it('avanzan y retroceden de una en una', () => {
+    const store = makeStore();
+    const { nextPhoto, prevPhoto } = store.getState();
+
+    nextPhoto();
+    expect(store.getState().photoIndex).toBe(1);
+    nextPhoto();
+    expect(store.getState().photoIndex).toBe(2);
+    prevPhoto();
+    expect(store.getState().photoIndex).toBe(1);
+  });
+
+  it('se quedan en los extremos sin dar la vuelta ni avisar', () => {
+    const store = makeStore();
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    store.getState().prevPhoto();
+    expect(store.getState().photoIndex).toBe(0);
+    expect(listener).not.toHaveBeenCalled();
+
+    store.getState().setPhoto(2);
+    store.getState().nextPhoto();
+    expect(store.getState().photoIndex).toBe(2);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('miran las fotos de la parada activa', () => {
+    const store = makeStore();
+
+    store.getState().goToStop(2);
+    store.getState().nextPhoto();
+    store.getState().nextPhoto();
+    expect(store.getState().photoIndex).toBe(1);
+  });
+});
+
+describe('openGallery y closeGallery', () => {
+  it('abren la galería en la foto visible', () => {
+    const store = makeStore();
+
+    store.getState().setPhoto(1);
+    store.getState().openGallery();
+    expect(store.getState().isGalleryOpen).toBe(true);
+    expect(store.getState().photoIndex).toBe(1);
+
+    store.getState().closeGallery();
+    expect(store.getState().isGalleryOpen).toBe(false);
+    expect(store.getState().photoIndex).toBe(1);
+  });
+
+  it('abren en la foto pedida, recortada', () => {
+    const store = makeStore();
+
+    store.getState().openGallery(2);
+    expect(store.getState().photoIndex).toBe(2);
+
+    store.getState().closeGallery();
+    store.getState().openGallery(99);
+    expect(store.getState().photoIndex).toBe(2);
+  });
+
+  it('con la galería ya abierta, pedir otra foto la cambia', () => {
+    const store = makeStore();
+
+    store.getState().openGallery(0);
+    store.getState().openGallery(1);
+    expect(store.getState().isGalleryOpen).toBe(true);
+    expect(store.getState().photoIndex).toBe(1);
+  });
+
+  it('una foto que no es un número abre en la visible', () => {
+    const store = makeStore();
+
+    store.getState().setPhoto(2);
+    store.getState().openGallery(Number.NaN);
+    expect(store.getState().isGalleryOpen).toBe(true);
+    expect(store.getState().photoIndex).toBe(2);
+  });
+
+  it('no se abre en una parada sin fotos', () => {
+    const store = makeStore();
+    store.getState().goToStop(1);
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    store.getState().openGallery();
+    store.getState().openGallery(0);
+    expect(store.getState().isGalleryOpen).toBe(false);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('no avisan dos veces del mismo estado', () => {
+    const store = makeStore();
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    store.getState().closeGallery();
+    expect(listener).not.toHaveBeenCalled();
+
+    store.getState().openGallery();
+    store.getState().openGallery();
+    store.getState().openGallery(0);
+    store.getState().closeGallery();
+    store.getState().closeGallery();
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it('no tocan la parada activa', () => {
+    const store = makeStore();
+
+    store.getState().goToStop(2);
+    store.getState().openGallery(1);
+    store.getState().closeGallery();
     expect(indexOf(store)).toBe(2);
   });
 });

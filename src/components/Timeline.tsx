@@ -1,9 +1,9 @@
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { ChapterTrack } from '@/components/ChapterTrack';
 import { CollapsedChapter } from '@/components/CollapsedChapter';
 import { selectCurrentChapter } from '@/lib/store';
 import { chapterSegments } from '@/lib/timeline';
-import { tripStore, useTripStore } from '@/lib/tripStore';
+import { useTripStore } from '@/lib/tripStore';
 
 /**
  * Un solo capítulo abierto, el de la parada activa, con sus paradas; los demás
@@ -16,22 +16,6 @@ export function Timeline() {
 
   const segments = useMemo(() => chapterSegments(trip), [trip]);
   const activeIndex = segments.findIndex((segment) => segment.chapter.id === currentChapter.id);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
-
-      if (event.key === 'ArrowRight') tripStore.getState().next();
-      else if (event.key === 'ArrowLeft') tripStore.getState().prev();
-      else return;
-
-      // Si no, además de navegar se desplazaría la pista o la página entera.
-      event.preventDefault();
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
 
   return (
     <section

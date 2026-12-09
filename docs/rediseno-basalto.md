@@ -56,3 +56,35 @@ Decisiones del autor:
   y en esta máquina solo está el 1243; los validadores usan una config
   temporal fuera del repo que apunta al 1243. Para el comando normal hace falta
   `npx playwright install`.
+
+### Paso 2
+
+- **Store** (`src/lib/store.ts`): campos nuevos `isOverview`, `photoIndex` e
+  `isGalleryOpen`, y acciones `showOverview`, `exitOverview`, `setPhoto`,
+  `nextPhoto`, `prevPhoto`, `openGallery` y `closeGallery`.
+  - `showOverview` también recoge la hoja móvil (`isPanelOpen` a `false`).
+  - Las fotos se recortan a las de la parada activa, sin dar la vuelta; en una
+    parada sin fotos `setPhoto` y `openGallery` no hacen nada. `openGallery(i)`
+    con un `i` no numérico abre en la foto visible.
+  - `goToStop`, al cambiar de verdad de parada, pone `photoIndex` a 0, cierra la
+    galería y sale de la vista general en un único `set`. Elegir la parada que
+    ya está activa solo sale de la vista general (si se estaba en ella). Como
+    hasta ahora, repetir el estado actual no avisa a nadie, en ninguna acción.
+- **Teclado** (`src/lib/keyboard.ts`, nuevo): `keyAction(event, state)` devuelve
+  el nombre de la acción del store o `null`. Con la galería abierta las flechas
+  cambian de foto y Esc la cierra; si no, las flechas cambian de parada y Esc no
+  hace nada. Con Alt, Ctrl o Meta no hace nada.
+- **Un único listener de `keydown`** en `App.tsx`, que pasa el estado del store a
+  `keyAction` y llama a la acción devuelta (con `preventDefault`). Se quita el
+  de `Timeline.tsx`. Con la interfaz actual el comportamiento es el mismo.
+- **`urlSync.ts`** no cambia: ya solo reacciona a `currentStopIndex` e
+  `isScrubbing`. Se añaden tests de que la vista general, las fotos y la galería
+  no tocan el historial, ni siquiera durante un arrastre.
+- **Tests:** `store.test.ts` (cada acción, casos sin aviso y reinicios al
+  cambiar de parada; el fixture gana fotos en dos paradas), `keyboard.test.ts`
+  y `urlSync.test.ts`. Typecheck y 217 tests en verde.
+- **Validación:** typecheck, 217 tests y build en verde; e2e 7 en verde y 1
+  omitido. Un spec aparte, fuera del repo, comprobó que las flechas siguen
+  moviendo de parada y que Esc sin galería no hace nada. Queda anotado para el
+  paso 7: el listener global no mira `defaultPrevented`, así que la galería no
+  debe tratar las flechas por su cuenta.

@@ -4,7 +4,10 @@ import { loadTrip } from '@/lib/loader';
 import { createTripStore, type TripStore } from '@/lib/store';
 import { readStopId, syncStoreWithUrl, withStopId } from '@/lib/urlSync';
 
-/** Cuatro paradas en dos capítulos, con ids cortos para leerlos en la URL. */
+/**
+ * Cuatro paradas en dos capítulos, con ids cortos para leerlos en la URL. La b
+ * tiene dos fotos para poder mover la foto y la galería.
+ */
 function makeStore(): TripStore {
   return createTripStore(
     loadTrip({
@@ -15,7 +18,7 @@ function makeStore(): TripStore {
       ],
       stops: [
         { id: 'a', name: 'A', country: 'MA', coords: [0, 0], dateStart: '2023-01-01', chapterId: 'norte', title: 'A', body: '' },
-        { id: 'b', name: 'B', country: 'MA', coords: [1, 0], dateStart: '2023-01-10', chapterId: 'norte', title: 'B', body: '' },
+        { id: 'b', name: 'B', country: 'MA', coords: [1, 0], dateStart: '2023-01-10', chapterId: 'norte', title: 'B', body: '', photos: [{ src: '/b0.jpg', width: 4, height: 3 }, { src: '/b1.jpg', width: 4, height: 3 }] },
         { id: 'c', name: 'C', country: 'MR', coords: [2, 0], dateStart: '2023-02-01', chapterId: 'sur', title: 'C', body: '' },
         { id: 'd', name: 'D', country: 'MR', coords: [3, 0], dateStart: '2023-02-10', chapterId: 'sur', title: 'D', body: '' },
       ],
@@ -190,6 +193,69 @@ describe('arrastre del cursor (§3.2)', () => {
     endScrub();
 
     expect(currentUrl()).toBe('/');
+    expect(window.history.length).toBe(length);
+  });
+});
+
+describe('estado que no es la parada', () => {
+  it('la vista general no toca el historial', () => {
+    const store = connect('/?stop=b');
+    const length = window.history.length;
+
+    store.getState().showOverview();
+    store.getState().exitOverview();
+
+    expect(currentUrl()).toBe('/?stop=b');
+    expect(window.history.length).toBe(length);
+  });
+
+  it('cambiar de foto no toca el historial', () => {
+    const store = connect('/?stop=b');
+    const length = window.history.length;
+
+    store.getState().setPhoto(1);
+    store.getState().prevPhoto();
+    store.getState().nextPhoto();
+    expect(store.getState().photoIndex).toBe(1);
+
+    expect(currentUrl()).toBe('/?stop=b');
+    expect(window.history.length).toBe(length);
+  });
+
+  it('abrir y cerrar la galería no toca el historial', () => {
+    const store = connect('/?stop=b');
+    const length = window.history.length;
+
+    store.getState().openGallery(1);
+    expect(store.getState().isGalleryOpen).toBe(true);
+    store.getState().closeGallery();
+
+    expect(currentUrl()).toBe('/?stop=b');
+    expect(window.history.length).toBe(length);
+  });
+
+  it('salir de la vista general eligiendo la parada activa no toca el historial', () => {
+    const store = connect('/?stop=b');
+    const length = window.history.length;
+
+    store.getState().showOverview();
+    store.getState().goToStop(1);
+
+    expect(store.getState().isOverview).toBe(false);
+    expect(currentUrl()).toBe('/?stop=b');
+    expect(window.history.length).toBe(length);
+  });
+
+  it('no lo toca tampoco mientras se arrastra', () => {
+    const store = connect('/?stop=b');
+    const length = window.history.length;
+
+    store.getState().startScrub();
+    store.getState().setPhoto(1);
+    store.getState().showOverview();
+    store.getState().endScrub();
+
+    expect(currentUrl()).toBe('/?stop=b');
     expect(window.history.length).toBe(length);
   });
 });
