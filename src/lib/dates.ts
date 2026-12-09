@@ -90,9 +90,10 @@ export function formatShortRange(start: string, end?: string): string {
  * la primera y la última parada porque el orden del fichero no es el de las
  * fechas. Las ISO YYYY-MM-DD se comparan bien como texto.
  */
-export function tripDateRange(trip: {
-  stops: readonly Pick<Stop, 'dateStart' | 'dateEnd'>[];
-}): string {
+export function tripDateRange(
+  trip: { stops: readonly Pick<Stop, 'dateStart' | 'dateEnd'>[] },
+  format: (start: string, end: string) => string = formatDateRange,
+): string {
   let first: string | undefined;
   let last: string | undefined;
   for (const stop of trip.stops) {
@@ -101,5 +102,5 @@ export function tripDateRange(trip: {
     if (last === undefined || stopEnd > last) last = stopEnd;
   }
   if (first === undefined || last === undefined) throw new Error('El viaje no tiene paradas.');
-  return formatDateRange(first, last);
+  return format(first, last);
 }

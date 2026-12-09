@@ -78,4 +78,9 @@ describe('tripDateRange', () => {
   it('con una sola parada de un día es esa fecha', () => {
     expect(tripDateRange({ stops: [{ dateStart: '2026-05-01' }] })).toBe('1 may 2026');
   });
+
+  it('admite el formato corto, sin año, para el título en móvil', () => {
+    const stops = [{ dateStart: '2026-04-29' }, { dateStart: '2026-04-30', dateEnd: '2026-05-01' }];
+    expect(tripDateRange({ stops }, formatShortRange)).toBe('29 abr – 1 may');
+  });
 });

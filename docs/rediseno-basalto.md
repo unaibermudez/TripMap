@@ -150,3 +150,92 @@ Decisiones del autor:
 - **Validación**: verde junto con el paso 3. La validación visual pidió bajar
   1 px la línea, recuperar el −3 px de las etiquetas de día y que el nombre no
   desborde; corregido en una ronda.
+
+### Paso 5
+
+- **Armazón**: el mapa va a sangre sobre `bg-basalt` y todo lo demás flota
+  encima como placas (`App.tsx`). El `body` pasa a `bg-basalt text-ui`. En
+  escritorio, título arriba a la izquierda, tarjeta de 448 px de arriba abajo
+  con margen 24 y raíl de 84 px abajo, de margen a margen hasta la tarjeta. La
+  barra de encuadre y tipo de mapa va a la izquierda de la tarjeta
+  (`right: 496`) desde 1140 px (`WIDE_MIN_WIDTH`, breakpoint `wide` de
+  Tailwind); por debajo, y hasta móvil, baja 12 px bajo el título y los dos
+  botones de encuadre se quedan en icono (el texto pasa a `sr-only`), porque
+  título, barra y tarjeta no caben en una fila. El contenido de la tarjeta es
+  el de antes con los colores pasados a los tokens oscuros (`StopPanel`,
+  `Markdown`, `PhotoGallery`): su diseño es el paso 6.
+- **Medidas** en `src/lib/layout.ts` (nuevo, con tests): margen 24, tarjeta
+  448, raíl 84, barra 44, placa del título 106 (medida en el navegador, con
+  `leading-[1.3]` en rótulo y fechas), ficha 340; en móvil margen 12, raíl 44,
+  iconos 44, hoja recogida 248 (asa 18 + raíl 44 + cabecera + navegación 56) y
+  hoja a media altura `max(248, min(560, alto − 200))`.
+  `layoutCssVars(isPanelOpen, dragHeight)` las pone como variables CSS en la
+  raíz de la isla (`--card-gutter`, `--toolbar-stack-top`, `--attrib-bottom`,
+  `--sheet-h`…), así que el CSS y la cámara leen los mismos números.
+- **Cámara**: `cameraPadding(size, {isOverview, isPanelOpen})` da el hueco libre
+  de placas. Escritorio: arriba el título (`desktopTopInset`: más la barra si
+  va debajo), derecha tarjeta + 2 márgenes, abajo raíl + 2 márgenes. Móvil:
+  arriba el título, 12 a cada lado (simétrico: la columna de iconos está
+  arriba, lejos de la parada) y abajo la hoja, recogida o a media altura.
+  `MapView` mide su contenedor (`resize` de MapLibre) y un único efecto lleva la
+  cámara: salta en el primer encuadre y mientras se arrastra, vuela al cambiar
+  de parada, encuadra todo el viaje al entrar en la vista general y vuelve a la
+  parada al salir. Si solo cambia lo que tapan las placas (la hoja, el tamaño),
+  reencuadra sin animación, salvo que haya un vuelo en marcha: entonces lo
+  retoma hacia el mismo destino con el padding nuevo, en vez de cortarlo con
+  `jumpTo`. `fitTrip` encuadra el viaje: `fitBounds` suma su padding al de la
+  cámara, así que se le pasa la diferencia (`paddingDelta`), y nunca se acerca
+  más que un punto de zoom por debajo de la parada (`overviewMaxZoom`). El zoom
+  de parada (7,35 en escritorio y 6,2 en móvil) sale de medir las distancias
+  entre paradas de las referencias; el arranque ya no se queda en el zoom 4,5.
+  Entre paradas se respeta el zoom del usuario.
+- **Vista general provisional**: hasta el paso 6 la tarjeta sigue a la vista
+  en la vista general, así que la cámara le deja su hueco
+  (`OVERVIEW_SIDE_WIDTH = CARD_WIDTH`). El paso 6 la cambiará a `CHIP_WIDTH` y
+  recolocará la barra y el raíl como en el diseño.
+- **Hoja de móvil** (`BottomSheet.tsx`, nuevo): asa, raíl y parada. El asa es
+  un `button` con `aria-expanded`, `aria-controls="stop-panel-content"` y
+  «Desplegar el relato» / «Recoger el relato»; se ve de 18 px pero se toca en
+  24 (un `::before` que sube hasta el hueco bajo la atribución). Un toque o el
+  teclado alternan con `togglePanel`. El arrastre (solo puntero principal) deja
+  la altura en `App` mientras dura, como `--sheet-h`, para que la atribución
+  siga a la hoja; en cuanto pasa de la altura recogida se enseña el cuerpo
+  (`data-expanding`), y al soltar encaja en la altura más cercana
+  (`snapSheetOpen`), sin transición. El `click` que sigue a un arrastre con
+  ratón se descarta; con el dedo no llega, así que el descarte se olvida en el
+  siguiente `pointerdown`, y el de teclado (`detail` 0) nunca se descarta. La
+  hoja va por encima de los controles de MapLibre (`z-[3]`). No hizo falta
+  acción nueva en el store. En escritorio la hoja es `md:contents` y el asa no
+  se ve. Se quita el botón «Ver más».
+- **Controles**: `MapControls` pinta la barra de escritorio («Parada actual» y
+  «Todo el viaje» con `aria-pressed`, y el conmutador SATÉLITE/MAPA en mono) y
+  la columna de tres iconos de 44 px de móvil; el CSS enseña una u otra.
+  «Todo el viaje» llama a `showOverview` y «Parada actual» a `exitOverview`; si
+  ya se está en ese estado, vuelven a encuadrar por si el usuario ha movido el
+  mapa. El botón de basemap de móvil se llama «Cambiar a mapa» / «Cambiar a
+  satélite» (`otherBasemap`). El selector ofrece primero el satélite, como en
+  el diseño.
+- **Satélite oscurecido**: el diseño pone un velo de basalto al 22 % sobre la
+  foto; se aproxima con `raster-brightness-max` 0,78 en la capa de imagen
+  (`SATELLITE_BRIGHTNESS_MAX`), no en la de etiquetas de referencia.
+- **Título** (`TripTitle.tsx`, nuevo): Newsreader 500 de 36 px con rótulo y
+  fechas con año en escritorio; 22 px con fechas cortas en una línea en móvil
+  (`tripDateRange` acepta el formateador).
+- **Atribución**: `AttributionControl` en `bottom-left`, sin compactar, sobre
+  el raíl (`bottom: 116`, sin pasar de la tarjeta) o sobre la hoja
+  (`--sheet-h + 6`, también durante el arrastre), con fondo de placa y texto de
+  11/10 px.
+- **e2e**: la atribución no choca con ninguna placa al arrancar, con la hoja a
+  media altura, en la vista general y en Positron; título, barra, tarjeta, raíl
+  y atribución no se pisan a 1024×768, 800×800 y 1440×900, también en la vista
+  general, y el título mide 106 px; un único botón «Siguiente»; vista general
+  con `aria-pressed` y salida con Siguiente y con «Parada actual»; arrastre del
+  asa con ratón y con el dedo (CDP), seguido de un toque y de Intro que siguen
+  alternando; las tres familias en `document.fonts`; `pageerror` en el
+  fixture; capturas `ref-*` a 1440×900 y 390×844 y `07-estrecho-*`.
+- **Validación**: la primera ronda pidió diez ajustes (barra que pisaba el
+  título por debajo de 1140 px, clicks perdidos tras un arrastre táctil, vista
+  general que acercaba y dejaba paradas bajo la tarjeta, vuelo cortado al
+  mover la hoja, asa pequeña para el dedo, atribución sobre la hoja al
+  arrastrar, encuadre de móvil, alto del título, velo del satélite y alias
+  sobrantes), corregidos en una ronda.

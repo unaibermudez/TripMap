@@ -18,6 +18,10 @@
   --color-secondary: #a9b7bc;
   --color-secondary-strong: #c5d0d4;
   --color-muted: #8b9ca2;
+
+  /* `WIDE_MIN_WIDTH` de src/lib/layout.ts (1140 px): desde aquí la barra de
+     controles cabe en la fila del título. */
+  --breakpoint-wide: 71.25rem;
 }
 
 body {
@@ -34,4 +38,48 @@ body {
   background-color: rgb(12 18 21 / 0.9);
   border: 1px solid var(--color-hairline);
   border-radius: 3px;
+}
+
+/* Atribución del basemap: abajo a la izquierda, justo encima de la hoja en
+   móvil y del raíl en escritorio. Las variables las pone la raíz de la isla
+   (`layoutCssVars`), así que se mueve con la hoja. Tiene que verse entera en
+   todos los estados (§2.3). */
+.maplibregl-ctrl-bottom-left {
+  left: var(--m-attrib-inset);
+  right: var(--m-attrib-inset);
+  bottom: calc(var(--sheet-h) + var(--m-attrib-gap));
+}
+
+@media (width >= 48rem) {
+  .maplibregl-ctrl-bottom-left {
+    left: var(--margin);
+    right: var(--card-gutter);
+    bottom: var(--attrib-bottom);
+  }
+}
+
+.maplibregl-ctrl-bottom-left .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  margin: 0;
+  padding: 3px 6px;
+  font-family: var(--font-sans);
+  font-size: 10px;
+  line-height: 1.3;
+  color: var(--color-secondary-strong);
+  background-color: rgb(12 18 21 / 0.78);
+  border-radius: 2px;
+}
+
+@media (width >= 48rem) {
+  .maplibregl-ctrl-bottom-left .maplibregl-ctrl.maplibregl-ctrl-attrib {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+}
+
+.maplibregl-ctrl-attrib a {
+  color: var(--color-ui);
+}
+
+.maplibregl-ctrl-attrib a:hover {
+  color: #fff;
 }

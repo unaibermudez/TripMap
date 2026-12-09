@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { BASEMAP_LIST, basemapById, DEFAULT_BASEMAP_ID, GLYPHS_URL } from '@/lib/basemap';
+import {
+  BASEMAP_LIST,
+  basemapById,
+  DEFAULT_BASEMAP_ID,
+  GLYPHS_URL,
+  otherBasemap,
+  SATELLITE_BRIGHTNESS_MAX,
+} from '@/lib/basemap';
 import { contrastRatio } from '@/lib/color';
 
 describe('catálogo de basemaps', () => {
@@ -7,13 +14,13 @@ describe('catálogo de basemaps', () => {
     expect(DEFAULT_BASEMAP_ID).toBe('satellite');
   });
 
-  it('el satélite está en el catálogo aunque no vaya primero en el selector', () => {
-    expect(BASEMAP_LIST[0]?.id).toBe('positron');
+  it('el satélite va primero en el selector', () => {
+    expect(BASEMAP_LIST[0]?.id).toBe('satellite');
     expect(BASEMAP_LIST.some((basemap) => basemap.id === DEFAULT_BASEMAP_ID)).toBe(true);
   });
 
   it('ofrece el mapa y el satélite, cada uno con su etiqueta', () => {
-    expect(BASEMAP_LIST.map((basemap) => basemap.id)).toEqual(['positron', 'satellite']);
+    expect(BASEMAP_LIST.map((basemap) => basemap.id)).toEqual(['satellite', 'positron']);
     for (const basemap of BASEMAP_LIST) {
       expect(basemap.label.length, `"${basemap.id}" sin etiqueta`).toBeGreaterThan(0);
     }
@@ -77,6 +84,19 @@ describe('style de satélite', () => {
     }
   });
 
+  it('oscurece la foto, pero no las etiquetas de referencia', () => {
+    const { style } = basemapById('satellite');
+    if (typeof style === 'string') return;
+
+    const paint = (id: string) => {
+      const layer = style.layers.find((candidate) => candidate.id === id);
+      return layer !== undefined && 'paint' in layer ? layer.paint : undefined;
+    };
+    expect(paint('esri-imagery')).toEqual({ 'raster-brightness-max': SATELLITE_BRIGHTNESS_MAX });
+    expect(SATELLITE_BRIGHTNESS_MAX).toBeLessThan(1);
+    expect(paint('esri-places')).toBeUndefined();
+  });
+
   it('cada capa apunta a una source declarada', () => {
     const { style } = basemapById('satellite');
     if (typeof style === 'string') return;
@@ -114,5 +134,12 @@ describe('style de satélite', () => {
       if (source.type !== 'raster') continue;
       expect(source.attribution, `la source "${id}" no atribuye`).toMatch(/Esri/);
     }
+  });
+});
+
+describe('otherBasemap', () => {
+  it('da siempre el que no está activo', () => {
+    expect(otherBasemap('satellite').id).toBe('positron');
+    expect(otherBasemap('positron').id).toBe('satellite');
   });
 });

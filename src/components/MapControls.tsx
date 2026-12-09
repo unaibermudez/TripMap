@@ -1,70 +1,104 @@
 import type { ReactNode } from 'react';
+import { BasemapButton, BasemapSwitcher } from '@/components/BasemapSwitcher';
+import { useTripStore } from '@/lib/tripStore';
 
 interface MapControlsProps {
   onFocusStop: () => void;
   onShowOverview: () => void;
 }
 
-const BUTTON =
-  'flex h-9 min-w-9 cursor-pointer items-center justify-center gap-1.5 px-2.5 text-xs ' +
-  'font-medium text-neutral-700 transition-colors hover:bg-neutral-100';
-
-function Icon({ children }: { children: ReactNode }) {
+function Icon({ size, children }: { size: number; children: ReactNode }) {
   return (
     <svg
-      viewBox="0 0 24 24"
-      className="size-4 shrink-0"
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      aria-hidden="true"
       fill="none"
       stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
+      strokeWidth={1.4}
+      className="shrink-0"
     >
       {children}
     </svg>
   );
 }
 
+const FOCUS_ICON = (
+  <>
+    <circle cx="8" cy="8" r="4.5" />
+    <path d="M8 1v3M8 12v3M1 8h3M12 8h3" />
+  </>
+);
+const OVERVIEW_ICON = <path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4" />;
+
+const TOOLBAR_BUTTON = 'flex cursor-pointer items-center gap-2 px-3.5 text-[13px] font-medium';
+
+const ICON_BUTTON =
+  'flex size-[var(--icon-btn)] cursor-pointer items-center justify-center text-ui';
+
 /**
- * Encuadres del mapa: volver a la parada activa o abrir el plano para ver todo
- * el viaje. Van arriba a la izquierda, que es el único rincón libre: el selector
- * de tipo está arriba a la derecha y la atribución abajo (§2.3). No navegan, solo
- * mueven la cámara, así que no pasan por el store.
+ * Encuadres del mapa y tipo de mapa. En escritorio, barra a la izquierda de la
+ * tarjeta; en móvil, columna de iconos a la derecha. Las dos están en el DOM y
+ * el CSS muestra una, así que no hay media query en JS. «Todo el viaje» y
+ * «Parada actual» reflejan `isOverview` del store.
  */
 export function MapControls({ onFocusStop, onShowOverview }: MapControlsProps) {
+  const isOverview = useTripStore((state) => state.isOverview);
+
   return (
-    <div
-      role="group"
-      aria-label="Encuadre del mapa"
-      className="absolute top-2 left-2 flex flex-col divide-y divide-neutral-300 overflow-hidden rounded border border-neutral-300 bg-white/90 shadow-sm backdrop-blur"
-    >
-      <button
-        type="button"
-        aria-label="Centrar en la parada actual"
-        title="Centrar en la parada actual"
-        onClick={onFocusStop}
-        className={BUTTON}
+    <>
+      <div
+        // Bajo el título y solo con iconos hasta `wide`; desde ahí, en la fila
+        // del título, a la izquierda de la tarjeta.
+        className={`plate absolute top-[var(--toolbar-stack-top)] left-[var(--margin)] hidden h-[var(--toolbar-h)] items-stretch md:flex wide:top-[var(--margin)] wide:right-[var(--card-gutter)] wide:left-auto ${
+          isOverview ? 'text-secondary-strong' : 'text-ui'
+        }`}
       >
-        <Icon>
-          <circle cx="12" cy="12" r="3" />
-          <circle cx="12" cy="12" r="8" />
-          <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-        </Icon>
-        <span className="hidden md:inline">Parada actual</span>
-      </button>
-      <button
-        type="button"
-        aria-label="Vista general del viaje"
-        title="Vista general del viaje"
-        onClick={onShowOverview}
-        className={BUTTON}
-      >
-        <Icon>
-          <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-        </Icon>
-        <span className="hidden md:inline">Vista general</span>
-      </button>
-    </div>
+        <button
+          type="button"
+          aria-pressed={!isOverview}
+          onClick={onFocusStop}
+          className={TOOLBAR_BUTTON}
+        >
+          <Icon size={16}>{FOCUS_ICON}</Icon>
+          <span className="sr-only wide:not-sr-only">Parada actual</span>
+        </button>
+        <button
+          type="button"
+          aria-pressed={isOverview}
+          onClick={onShowOverview}
+          // En la vista general se marca como en el diseño; «Parada actual» no
+          // lleva marca: es el estado normal.
+          className={`${TOOLBAR_BUTTON} border-l border-hairline aria-pressed:font-semibold aria-pressed:text-title aria-pressed:shadow-[inset_0_-2px_0_var(--color-title)]`}
+        >
+          <Icon size={16}>{OVERVIEW_ICON}</Icon>
+          <span className="sr-only wide:not-sr-only">Todo el viaje</span>
+        </button>
+        <BasemapSwitcher />
+      </div>
+
+      <div className="plate absolute top-[var(--m-margin)] right-[var(--m-margin)] flex flex-col divide-y divide-hairline md:hidden">
+        <button
+          type="button"
+          aria-label="Parada actual"
+          aria-pressed={!isOverview}
+          onClick={onFocusStop}
+          className={ICON_BUTTON}
+        >
+          <Icon size={18}>{FOCUS_ICON}</Icon>
+        </button>
+        <button
+          type="button"
+          aria-label="Todo el viaje"
+          aria-pressed={isOverview}
+          onClick={onShowOverview}
+          className={ICON_BUTTON}
+        >
+          <Icon size={18}>{OVERVIEW_ICON}</Icon>
+        </button>
+        <BasemapButton className={ICON_BUTTON} />
+      </div>
+    </>
   );
 }

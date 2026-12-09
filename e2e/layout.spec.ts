@@ -12,6 +12,8 @@ const test = base.extend<{ consoleErrors: string[] }>({
       page.on('console', (message) => {
         if (message.type() === 'error') errors.push(message.text());
       });
+      // Una excepción sin capturar no siempre sale por consola.
+      page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
       await use(errors);
       expect(errors, `errores de consola: ${errors.join(' | ')}`).toEqual([]);
     },
@@ -30,10 +32,10 @@ const CANVAS_BLANK_BYTES = 15_000;
 /** Lo que tarda el `flyTo` (§3.4) más un margen para que el mapa quede quieto. */
 const FLY_SETTLE_MS = 2_000;
 
-async function openTrip(page: Page): Promise<void> {
+async function openTrip(page: Page, query = ''): Promise<void> {
   // Relativo a propósito: `/` sería la raíz del puerto, que está fuera de la
   // base del sitio (§3.9).
-  await page.goto('./');
+  await page.goto(`./${query}`);
 
   // La atribución la trae el style del satélite, que es el de partida (§2.3):
   // si está, el style se ha descargado y parseado, y las capas ya se han
@@ -91,7 +93,7 @@ async function expectNothingOverflows(page: Page): Promise<void> {
     panel: page.getByRole('complementary', { name: 'Detalle de la parada' }),
     timeline: page.getByRole('region', { name: 'Línea de tiempo del viaje' }),
     // Tiene que seguir viéndose entera: es la condición de uso del basemap
-    // activo (§2.3) y la razón de que el panel no flote sobre el mapa (§3.6).
+    // activo (§2.3). Que no la tape ninguna placa lo mira `expectAttributionClear`.
     atribucion: page.locator('.maplibregl-ctrl-attrib-inner'),
   };
 
@@ -113,6 +115,91 @@ async function expectNothingOverflows(page: Page): Promise<void> {
   }
 }
 
+type Box = { x: number; y: number; width: number; height: number };
+
+function intersects(a: Box, b: Box): boolean {
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+}
+
+/**
+ * Las placas que flotan sobre el mapa. Las de la otra variante (escritorio o
+ * móvil) están ocultas por CSS y no tienen caja, igual que la hoja en
+ * escritorio, que es `display: contents`.
+ */
+function overlays(page: Page) {
+  return {
+    tarjeta: page.getByRole('complementary', { name: 'Detalle de la parada' }),
+    rail: page.getByRole('region', { name: 'Línea de tiempo del viaje' }),
+    titulo: page.getByRole('heading', { level: 1 }).locator('..'),
+    // La barra de escritorio y la columna de iconos de móvil.
+    controles: page.getByRole('button', { name: 'Todo el viaje' }).locator('..'),
+    hoja: page.getByRole('button', { name: /el relato$/ }).locator('..'),
+  };
+}
+
+/** La atribución no la tapa ninguna placa, en el estado que haya. */
+async function expectAttributionClear(page: Page, estado: string): Promise<void> {
+  const attribution = await page.locator('.maplibregl-ctrl-attrib').boundingBox();
+  expect(attribution, `sin atribución (${estado})`).not.toBeNull();
+  if (attribution === null) return;
+
+  for (const [nombre, locator] of Object.entries(overlays(page))) {
+    if (!(await locator.isVisible())) continue;
+    const box = await locator.boundingBox();
+    if (box === null || box.width === 0) continue;
+    expect(
+      intersects(attribution, box),
+      `la atribución choca con ${nombre} (${estado})`,
+    ).toBe(false);
+  }
+}
+
+/** En escritorio la tarjeta y el raíl van uno al lado del otro, sin tocarse. */
+async function expectCardBesideRail(page: Page): Promise<void> {
+  const { tarjeta, rail } = overlays(page);
+  const card = await tarjeta.boundingBox();
+  const railBox = await rail.boundingBox();
+  expect(card).not.toBeNull();
+  expect(railBox).not.toBeNull();
+  if (card === null || railBox === null) return;
+  expect(intersects(card, railBox), 'la tarjeta y el raíl se tocan').toBe(false);
+}
+
+/** Ninguna pareja de placas se toca. Una sin caja (oculta) no cuenta. */
+async function expectNoOverlaps(page: Page, estado: string): Promise<void> {
+  const { tarjeta, rail, titulo, controles } = overlays(page);
+  const named = {
+    titulo,
+    controles,
+    tarjeta,
+    rail,
+    atribucion: page.locator('.maplibregl-ctrl-attrib'),
+  };
+  const boxes: [string, Box][] = [];
+  for (const [nombre, locator] of Object.entries(named)) {
+    const box = await locator.boundingBox();
+    expect(box, `${nombre} sin caja (${estado})`).not.toBeNull();
+    if (box !== null) boxes.push([nombre, box]);
+  }
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i];
+      const b = boxes[j];
+      if (a === undefined || b === undefined) continue;
+      expect(intersects(a[1], b[1]), `${a[0]} y ${b[0]} se tocan (${estado})`).toBe(false);
+    }
+  }
+}
+
+/** El cambio de basemap: conmutador en escritorio, botón de icono en móvil. */
+async function chooseBasemap(page: Page, desktop: boolean, label: 'Mapa' | 'Satélite') {
+  if (desktop) {
+    await page.getByRole('group', { name: 'Tipo de mapa' }).getByRole('button', { name: label }).click();
+  } else {
+    await page.getByRole('button', { name: `Cambiar a ${label.toLowerCase()}` }).click();
+  }
+}
+
 test.describe('layout del viaje', () => {
   test('el mapa se pinta y nada se desborda', async ({ page }, testInfo) => {
     await openTrip(page);
@@ -120,7 +207,27 @@ test.describe('layout del viaje', () => {
     await expectMapPainted(page, 'del mapa');
 
     await expectNothingOverflows(page);
+    await expectAttributionClear(page, 'inicial');
+    if (testInfo.project.name === 'escritorio') await expectCardBesideRail(page);
+    // Solo la tarjeta o la hoja navegan a la siguiente parada.
+    await expect(page.getByRole('button', { name: /Siguiente/ })).toHaveCount(1);
     await shoot(page, testInfo, '01-inicial');
+  });
+
+  test('las tres familias de letra están cargadas', async ({ page }) => {
+    await openTrip(page);
+    await page.evaluate(() => document.fonts.ready);
+
+    // Los nombres son los que registra el Fonts API de Astro (astro.config.mjs).
+    const loaded = await page.evaluate(() => ({
+      newsreader: document.fonts.check('500 16px Newsreader'),
+      schibsted: document.fonts.check('400 16px "Schibsted Grotesk"'),
+      plex: document.fonts.check('400 16px "IBM Plex Mono"'),
+      families: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family),
+    }));
+    expect(loaded.newsreader, loaded.families.join(', ')).toBe(true);
+    expect(loaded.schibsted, loaded.families.join(', ')).toBe(true);
+    expect(loaded.plex, loaded.families.join(', ')).toBe(true);
   });
 
   test('la timeline muestra el capítulo activo y navega', async ({ page }, testInfo) => {
@@ -159,6 +266,33 @@ test.describe('layout del viaje', () => {
   });
 });
 
+test.describe('escritorio estrecho', () => {
+  test.skip(({ isMobile }) => isMobile === true, 'solo aplica a escritorio');
+
+  test('la barra baja bajo el título y nada se pisa', async ({ page }, testInfo) => {
+    for (const size of [
+      { width: 1024, height: 768 },
+      { width: 800, height: 800 },
+      { width: 1440, height: 900 },
+    ]) {
+      await page.setViewportSize(size);
+      await openTrip(page);
+      const estado = `${size.width}×${size.height}`;
+      await expectNoOverlaps(page, estado);
+      await expectNothingOverflows(page);
+
+      // La placa del título mide lo que dice `TITLE_PLATE_HEIGHT` (layout.ts).
+      const title = await overlays(page).titulo.boundingBox();
+      expect(title?.height ?? 0, `alto del título (${estado})`).toBeCloseTo(106, 0);
+
+      await page.getByRole('button', { name: 'Todo el viaje' }).click();
+      await page.waitForTimeout(FLY_SETTLE_MS);
+      await expectNoOverlaps(page, `${estado}, vista general`);
+      if (size.width !== 1440) await shoot(page, testInfo, `07-estrecho-${size.width}`);
+    }
+  });
+});
+
 test.describe('tipo de mapa', () => {
   test('empieza en satélite, cambia a Positron y vuelve, sin perder las capas del viaje', async ({
     page,
@@ -166,29 +300,36 @@ test.describe('tipo de mapa', () => {
     // Volver a poner sources y capas sobre el style nuevo es lo que puede
     // fallar aquí (§3.8), y falla como excepción al filtrar una capa que ya no
     // existe.
-    const errores: string[] = [];
-    page.on('pageerror', (error) => errores.push(error.message));
-
     await openTrip(page);
+    const desktop = testInfo.project.name === 'escritorio';
     const selector = page.getByRole('group', { name: 'Tipo de mapa' });
 
-    // El satélite es el basemap de partida (§2.3).
-    await expect(selector.getByRole('button', { name: 'Satélite' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    // El satélite es el basemap de partida (§2.3). En móvil el botón ofrece el
+    // otro.
+    if (desktop) {
+      await expect(selector.getByRole('button', { name: 'Satélite' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+    } else {
+      await expect(page.getByRole('button', { name: 'Cambiar a mapa' })).toBeVisible();
+    }
 
-    await selector.getByRole('button', { name: 'Mapa' }).click();
+    await chooseBasemap(page, desktop, 'Mapa');
 
     // La atribución de OSM/CARTO es la señal de que el style de Positron ha
     // cargado, igual que la de Esri lo es para el satélite.
     await expect(page.getByRole('link', { name: /CARTO/i })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('link', { name: /OpenStreetMap/i })).toBeVisible();
     await expect(page.getByRole('link', { name: /Esri/i })).toHaveCount(0);
-    await expect(selector.getByRole('button', { name: 'Mapa' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    if (desktop) {
+      await expect(selector.getByRole('button', { name: 'Mapa' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+    } else {
+      await expect(page.getByRole('button', { name: 'Cambiar a satélite' })).toBeVisible();
+    }
     await page.waitForLoadState('networkidle');
 
     await expectMapPainted(page, 'de Positron');
@@ -200,17 +341,16 @@ test.describe('tipo de mapa', () => {
     await page.waitForTimeout(FLY_SETTLE_MS);
 
     await expectNothingOverflows(page);
+    await expectAttributionClear(page, 'Positron');
     await shoot(page, testInfo, '05-positron');
 
-    await selector.getByRole('button', { name: 'Satélite' }).click();
+    await chooseBasemap(page, desktop, 'Satélite');
     await expect(page.getByRole('link', { name: /Esri/i }).first()).toBeVisible({
       timeout: 30_000,
     });
 
     await page.getByRole('button', { name: /Siguiente/ }).click();
     await expect(page).toHaveURL(/\?stop=kerid$/);
-
-    expect(errores, `errores en la página: ${errores.join(' | ')}`).toEqual([]);
   });
 });
 
@@ -230,11 +370,153 @@ test.describe('hoja inferior en móvil', () => {
     await expect(panel.getByRole('button', { name: /Siguiente/ })).toBeVisible();
     await expect(cuerpo).toBeHidden();
 
-    await panel.getByRole('button', { name: 'Ver más' }).click();
+    const asa = page.getByRole('button', { name: 'Desplegar el relato' });
+    await expect(asa).toHaveAttribute('aria-expanded', 'false');
+    await expect(asa).toHaveAttribute('aria-controls', 'stop-panel-content');
+
+    await asa.click();
     await expect(cuerpo).toBeVisible();
     await expect(cuerpo.getByRole('img', { name: /Jeep con tienda de techo/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Recoger el relato' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
 
     await expectNothingOverflows(page);
+    await expectAttributionClear(page, 'hoja a media altura');
     await shoot(page, testInfo, '03-hoja-abierta');
+
+    await page.getByRole('button', { name: 'Recoger el relato' }).click();
+    await expect(cuerpo).toBeHidden();
+  });
+
+  test('la hoja se despliega y se recoge arrastrando el asa', async ({ page }) => {
+    await openTrip(page);
+    const cuerpo = page.locator('#stop-panel-content');
+
+    const drag = async (name: string, dy: number) => {
+      const box = await page.getByRole('button', { name }).boundingBox();
+      expect(box).not.toBeNull();
+      if (box === null) return;
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + dy / 2, { steps: 4 });
+      await page.mouse.move(x, y + dy, { steps: 4 });
+      await page.mouse.up();
+    };
+
+    // Un arrastre corto no la cambia de sitio.
+    await drag('Desplegar el relato', -60);
+    await expect(cuerpo).toBeHidden();
+
+    await drag('Desplegar el relato', -250);
+    await expect(cuerpo).toBeVisible();
+
+    await drag('Recoger el relato', 250);
+    await expect(cuerpo).toBeHidden();
+  });
+
+  test('tras arrastrar con el dedo, el toque y el teclado siguen alternando', async ({ page }) => {
+    await openTrip(page);
+    const cuerpo = page.locator('#stop-panel-content');
+    const box = await page.getByRole('button', { name: 'Desplegar el relato' }).boundingBox();
+    expect(box).not.toBeNull();
+    if (box === null) return;
+
+    // Un arrastre táctil de verdad: con el dedo no llega `click` al soltar.
+    const cdp = await page.context().newCDPSession(page);
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', dy: number) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x, y: y + dy }],
+      });
+    await touch('touchStart', 0);
+    for (const dy of [-20, -80, -160, -250]) await touch('touchMove', dy);
+    await touch('touchEnd', -250);
+    await expect(cuerpo).toBeVisible();
+
+    await page.getByRole('button', { name: 'Recoger el relato' }).tap();
+    await expect(cuerpo).toBeHidden();
+
+    await page.getByRole('button', { name: 'Desplegar el relato' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(cuerpo).toBeVisible();
+  });
+});
+
+test.describe('vista general', () => {
+  test('«Todo el viaje» encuadra el viaje y Siguiente vuelve a la parada', async ({
+    page,
+  }, testInfo) => {
+    await openTrip(page);
+    const desktop = testInfo.project.name === 'escritorio';
+    const todo = page.getByRole('button', { name: 'Todo el viaje' });
+    const parada = page.getByRole('button', { name: 'Parada actual', exact: true });
+
+    await expect(todo).toHaveAttribute('aria-pressed', 'false');
+    await expect(parada).toHaveAttribute('aria-pressed', 'true');
+
+    await todo.click();
+    await expect(todo).toHaveAttribute('aria-pressed', 'true');
+    await expect(parada).toHaveAttribute('aria-pressed', 'false');
+    await page.waitForTimeout(FLY_SETTLE_MS);
+    await expectNothingOverflows(page);
+    await expectAttributionClear(page, 'vista general');
+
+    await chooseBasemap(page, desktop, 'Mapa');
+    await expect(page.getByRole('link', { name: /CARTO/i })).toBeVisible({ timeout: 30_000 });
+    await page.waitForLoadState('networkidle');
+    await expectMapPainted(page, 'de la vista general');
+    await expectAttributionClear(page, 'vista general en Positron');
+    await shoot(page, testInfo, '06-vista-general');
+
+    await page.getByRole('button', { name: /Siguiente/ }).click();
+    await expect(page).toHaveURL(/\?stop=hveragerdi$/);
+    await expect(todo).toHaveAttribute('aria-pressed', 'false');
+
+    // «Parada actual» también sale de la vista general.
+    await todo.click();
+    await expect(todo).toHaveAttribute('aria-pressed', 'true');
+    await parada.click();
+    await expect(todo).toHaveAttribute('aria-pressed', 'false');
+  });
+});
+
+/**
+ * Capturas al tamaño de las referencias del diseño (1440×900 y 390×844), para
+ * compararlas a ojo con `test-results/rediseno-referencia`.
+ */
+test.describe('capturas de referencia', () => {
+  test('paradas y vista general al tamaño del diseño', async ({ page }, testInfo) => {
+    const desktop = testInfo.project.name === 'escritorio';
+    await page.setViewportSize(desktop ? { width: 1440, height: 900 } : { width: 390, height: 844 });
+
+    for (const stop of ['thingvellir', 'gullfoss', 'kerid']) {
+      await openTrip(page, `?stop=${stop}`);
+      await expectMapPainted(page, stop);
+      await expectAttributionClear(page, stop);
+      await shoot(page, testInfo, `ref-${stop}`);
+    }
+
+    // Kerið sigue abierta: la hoja a media altura en móvil.
+    if (!desktop) {
+      await page.getByRole('button', { name: 'Desplegar el relato' }).click();
+      await page.waitForTimeout(500);
+      await expectAttributionClear(page, 'kerid, hoja a media altura');
+      await shoot(page, testInfo, 'ref-kerid-media');
+    }
+
+    await page.getByRole('button', { name: 'Todo el viaje' }).click();
+    await chooseBasemap(page, desktop, 'Mapa');
+    await expect(page.getByRole('link', { name: /CARTO/i })).toBeVisible({ timeout: 30_000 });
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(FLY_SETTLE_MS);
+    await expectMapPainted(page, 'de la vista general');
+    await expectAttributionClear(page, 'vista general');
+    await shoot(page, testInfo, 'ref-vista-general-positron');
   });
 });

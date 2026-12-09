@@ -20,7 +20,9 @@ export function Timeline() {
   return (
     <section
       aria-label="Línea de tiempo del viaje"
-      className="flex h-11 shrink-0 overflow-hidden rounded-[3px] border border-hairline bg-[rgba(12,18,21,0.92)] md:h-[84px]"
+      // En móvil va dentro de la hoja, que ya pone el fondo; en escritorio es
+      // una placa abajo, de margen a margen hasta la tarjeta.
+      className="flex h-[var(--m-rail-h)] shrink-0 overflow-hidden border-b border-hairline md:absolute md:right-[var(--card-gutter)] md:bottom-[var(--margin)] md:left-[var(--margin)] md:h-[var(--rail-h)] md:rounded-[3px] md:border md:bg-[rgba(12,18,21,0.92)]"
     >
       {segments.map((segment, index) =>
         index === activeIndex ? (

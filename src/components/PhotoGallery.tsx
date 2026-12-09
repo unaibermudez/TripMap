@@ -46,17 +46,17 @@ export function PhotoGallery({ photos, stopName }: PhotoGalleryProps) {
             height={photo.height}
             loading="lazy"
             decoding="async"
-            className={`rounded bg-neutral-100 ${
+            className={`rounded bg-plate ${
               photo.width >= photo.height
                 ? 'h-auto w-full'
                 : 'mx-auto h-auto max-h-[28rem] w-auto max-w-full'
             }`}
           />
           {(photo.caption !== undefined || photo.date !== undefined) && (
-            <figcaption className="mt-1.5 text-[13px] leading-snug text-neutral-500">
+            <figcaption className="mt-1.5 text-[13px] leading-snug text-muted">
               {photo.caption}
               {photo.date !== undefined && (
-                <span className="text-neutral-400">
+                <span className="text-muted">
                   {photo.caption === undefined ? '' : ' · '}
                   {formatDateRange(photo.date)}
                 </span>

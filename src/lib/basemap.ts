@@ -51,6 +51,9 @@ export const LABEL_FONT_STACK: readonly string[] = [
   'Noto Sans Regular',
 ];
 
+/** Brillo máximo de la foto de satélite: el velo oscuro del diseño. */
+export const SATELLITE_BRIGHTNESS_MAX = 0.78;
+
 /**
  * Style de la vista de satélite. Se escribe a mano porque las teselas de Esri
  * son un servicio de imágenes, no un style: son raster y no necesitan sprite.
@@ -87,7 +90,15 @@ const SATELLITE_STYLE: StyleSpec = {
     },
   },
   layers: [
-    { id: 'esri-imagery', type: 'raster', source: 'esri-imagery' },
+    // El diseño oscurece la foto con un velo de basalto al 22 % para que las
+    // placas y la ruta destaquen; aquí se aproxima bajando el brillo máximo.
+    // Solo a la imagen: las etiquetas de referencia se quedan como están.
+    {
+      id: 'esri-imagery',
+      type: 'raster',
+      source: 'esri-imagery',
+      paint: { 'raster-brightness-max': SATELLITE_BRIGHTNESS_MAX },
+    },
     { id: 'esri-places', type: 'raster', source: 'esri-places' },
   ],
 };
@@ -132,9 +143,14 @@ const BASEMAPS: Record<BasemapId, Basemap> = {
 /** El satélite es el basemap de partida, a petición del autor. */
 export const DEFAULT_BASEMAP_ID: BasemapId = 'satellite';
 
-/** En el orden en que los ofrece el selector. */
-export const BASEMAP_LIST: readonly Basemap[] = [BASEMAPS.positron, BASEMAPS.satellite];
+/** En el orden en que los ofrece el selector: SATÉLITE / MAPA, como en el diseño. */
+export const BASEMAP_LIST: readonly Basemap[] = [BASEMAPS.satellite, BASEMAPS.positron];
 
 export function basemapById(id: BasemapId): Basemap {
   return BASEMAPS[id];
+}
+
+/** El basemap al que cambia el botón de móvil: con dos, siempre el que no está. */
+export function otherBasemap(id: BasemapId): Basemap {
+  return id === 'satellite' ? BASEMAPS.positron : BASEMAPS.satellite;
 }

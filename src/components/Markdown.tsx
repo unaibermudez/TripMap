@@ -9,7 +9,7 @@ export function Markdown({ body }: { body: string }) {
   const paragraphs = useMemo(() => parseMarkdown(body), [body]);
 
   return (
-    <div className="space-y-3 text-[15px] leading-relaxed text-neutral-700">
+    <div className="space-y-3 text-[15px] leading-relaxed text-body">
       {paragraphs.map((spans, index) => (
         <p key={index}>{spans.map(renderSpan)}</p>
       ))}
@@ -21,7 +21,7 @@ function renderSpan(span: Span, index: number): ReactNode {
   switch (span.type) {
     case 'strong':
       return (
-        <strong key={index} className="font-semibold text-neutral-900">
+        <strong key={index} className="font-semibold text-title">
           {span.text}
         </strong>
       );
@@ -34,7 +34,7 @@ function renderSpan(span: Span, index: number): ReactNode {
           href={span.href}
           target="_blank"
           rel="noreferrer"
-          className="underline underline-offset-2 hover:text-neutral-900"
+          className="underline underline-offset-2 hover:text-title"
         >
           {span.text}
         </a>
