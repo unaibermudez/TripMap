@@ -1,5 +1,5 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import { LABEL_FONT_STACK, type MapPalette } from '@/lib/basemap';
+import { LABEL_FONT_STACK, type MapPalette, SATELLITE_PLACES_LAYER } from '@/lib/basemap';
 
 /** `maplibre-gl` no reexporta los tipos del style-spec, así que se sacan de las firmas. */
 type StyleSpec = Exclude<NonNullable<Parameters<MapLibreMap['setStyle']>[0]>, string>;
@@ -193,12 +193,24 @@ export function tripLayers(
 export const SOURCE_MINIMAP = 'minimap-stop';
 
 /**
- * Zoom del minimapa de la galería. En Galeria, a 240×150, la punta norte de
- * Þingvallavatn queda unos 20 px por debajo de Þingvellir, a unos 3 km: unos
- * 170 m por píxel, unos 40 km de ancho.
+ * Zoom del minimapa de la galería. Comparado con Galeria a 240×150: la punta
+ * norte de Þingvallavatn queda justo debajo de Þingvellir, el lago ocupa el
+ * centro de abajo y arriba a la izquierda asoma otro lago, unos 280 m por
+ * píxel y 65 km de ancho.
  * Fijo: el minimapa sitúa la parada, no la encuadra con sus vecinas.
  */
-export const MINIMAP_ZOOM = 8.6;
+export const MINIMAP_ZOOM = 7.6;
+
+/**
+ * Las capas del basemap que el minimapa oculta: los rótulos y la capa de
+ * referencia del satélite. En Galeria es solo la imagen, y a este zoom el
+ * nombre del municipio caía encima del punto de la parada.
+ */
+export function minimapHiddenLayers(layers: readonly { id: string; type: string }[]): string[] {
+  return layers
+    .filter((layer) => layer.type === 'symbol' || layer.id === SATELLITE_PLACES_LAYER)
+    .map((layer) => layer.id);
+}
 
 /**
  * Las dos capas del minimapa: el halo y el punto de la parada, como en

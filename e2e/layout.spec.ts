@@ -29,6 +29,9 @@ const test = base.extend<{ consoleErrors: string[] }>({
  */
 const CANVAS_BLANK_BYTES = 15_000;
 
+/** La ventana con el contexto WebGL del minimapa guardado por el test. */
+type MinimapWindow = Window & { minimapContext?: WebGLRenderingContext | WebGL2RenderingContext | null };
+
 /** Lo que tarda el `flyTo` (§3.4) más un margen para que el mapa quede quieto. */
 const FLY_SETTLE_MS = 2_000;
 
@@ -647,6 +650,38 @@ test.describe('galería a pantalla completa', () => {
           timeout: 30_000,
         });
         expect(await canvases()).toBe(2);
+        const minimapCanvas = gallery.locator('canvas.maplibregl-canvas');
+        if (i === 0) {
+          // Se crea con el diálogo ya abierto: el canvas mide lo que su caja
+          // (240×150 menos el borde), no los 0×0 del diálogo cerrado.
+          const size = await minimapCanvas.evaluate((canvas: HTMLCanvasElement) => ({
+            width: canvas.clientWidth,
+            height: canvas.clientHeight,
+            pixels: canvas.width,
+            ratio: window.devicePixelRatio,
+          }));
+          expect(size.width).toBe(238);
+          expect(size.height).toBe(148);
+          expect(size.pixels).toBe(Math.round(238 * size.ratio));
+          // La atribución del minimapa se lee y no se sale de la ventana.
+          const attribution = gallery.locator('.maplibregl-ctrl-attrib');
+          const fontSize = await attribution.evaluate((element) =>
+            Number.parseFloat(getComputedStyle(element).fontSize),
+          );
+          // 9 px, más pequeña que la del mapa grande para caber entera en 240×150.
+          expect(fontSize).toBeGreaterThanOrEqual(9);
+          const box = await boxOf(attribution, 'atribución del minimapa');
+          const viewport = page.viewportSize() ?? { width: 0, height: 0 };
+          expect(box.x).toBeGreaterThanOrEqual(0);
+          expect(box.y).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+          expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+        }
+        // Se guarda su contexto WebGL para ver, al cerrar, que `remove()` lo suelta.
+        await minimapCanvas.evaluate((canvas: HTMLCanvasElement) => {
+          const context = canvas.getContext('webgl2') ?? canvas.getContext('webgl');
+          (window as MinimapWindow).minimapContext = context;
+        });
       } else {
         // En móvil no hay minimapa, ni siquiera oculto.
         await expect(minimap).toHaveCount(0);
@@ -655,6 +690,12 @@ test.describe('galería a pantalla completa', () => {
       await page.keyboard.press('Escape');
       await expect(gallery).toBeHidden();
       expect(await canvases()).toBe(1);
+      if (desktop) {
+        const lost = await page.evaluate(
+          () => (window as MinimapWindow).minimapContext?.isContextLost() ?? null,
+        );
+        expect(lost, 'el contexto WebGL del minimapa sigue vivo tras cerrar').toBe(true);
+      }
     }
   });
 

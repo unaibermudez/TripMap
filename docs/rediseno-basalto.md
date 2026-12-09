@@ -513,50 +513,72 @@ Decisiones del autor:
   hueco de 2 px al filo de las inactivas en la tarjeta no se aplicó: en Main
   lo tienen.
 
-### Paso 8 (a medias, sin validar)
+### Paso 8
 
-- **Hecho**: `src/components/GalleryMinimap.tsx`, un segundo MapLibre no
-  interactivo dentro de la galería, solo en la disposición `gallery-wide`
-  (`isGalleryWide` en `src/lib/layout.ts`), con atribución propia, nombre
-  accesible «Ubicación de <parada> en el mapa» y `map.remove()` al desmontar.
-  En `src/lib/mapLayers.ts`, `SOURCE_MINIMAP`, `MINIMAP_ZOOM` (9,3) y
+- **Minimapa** (`GalleryMinimap.tsx`): un segundo MapLibre no interactivo
+  dentro de la galería, solo en la disposición `gallery-wide` (`isGalleryWide`
+  en `src/lib/layout.ts`), con atribución propia, nombre accesible «Ubicación
+  de <parada> en el mapa» y `map.remove()` al desmontar. Se crea en el frame
+  siguiente a abrir el diálogo: creado a 0×0, la parada salía en la esquina.
+  En `src/lib/mapLayers.ts`, `SOURCE_MINIMAP`, `MINIMAP_ZOOM` y
   `minimapLayers(palette, color)`: halo de radio 13 y punto de radio 6, como en
-  Galeria. Typecheck y 302 tests en verde.
-- **Sin comprobar**: no se ha pasado el e2e ni la validación visual ni la
-  técnica.
+  Galeria.
+- **Zoom 7,6**, comparado con la imagen del minimapa de Galeria (una foto de
+  640×400 mostrada a 240×150, que equivale a 1,4 puntos de zoom menos): la
+  punta norte de Þingvallavatn justo bajo la parada, el laguito a su izquierda
+  y otro lago arriba a la izquierda coinciden. Con 8,6 el lago salía el doble
+  de grande.
+- **Sin rótulos ni referencia**: a ese zoom la capa de referencia de Esri
+  ponía «Bláskógabyggð» encima del punto, y en Galeria el minimapa es solo la
+  imagen. `minimapHiddenLayers` (con tests) da las capas que el minimapa oculta
+  al cargar el style: las `symbol` y la de referencia del satélite
+  (`SATELLITE_PLACES_LAYER`, exportada de `basemap.ts`).
+- **Atribución** a 9 px, abajo a la derecha del minimapa, entera en dos líneas.
+  Tapa la franja de abajo del minimapa; el diseño no la tenía, pero es la
+  condición de uso del satélite (§2.3).
+- **e2e**: los localizadores de la galería van acotados al mapa principal
+  (`:not(dialog *)`) y a la figura de la foto. El test del minimapa abre y
+  cierra la galería cinco veces: dos canvas abierta en escritorio y uno
+  cerrada, ninguno de más en móvil; en la primera apertura, el canvas mide lo
+  que su caja (238×148 y los píxeles a la escala del dispositivo) y la
+  atribución es de 9 px o más y cabe en la ventana; tras cada cierre, el
+  contexto WebGL guardado da `isContextLost()`.
+- **Validación**: typecheck, 304 tests y build en verde; e2e 28 en verde y 6
+  omitidos, sin errores de consola. La captura `ref-galeria` de escritorio
+  coincide con Galeria, minimapa incluido.
+
+### Paso 9
+
+- **`docs/SPEC.md`**: §1 (mapa a sangre y placas), §3 (estado nuevo:
+  `isOverview`, `photoIndex`, `isGalleryOpen`, `openStory`), §3.4 (cámara con
+  `cameraPadding`, vista general como estado, halo, etiqueta y orden de capas,
+  atribución abajo a la izquierda), §3.5 (teclado en `App` con `keyAction`,
+  marcas `aria-hidden`, raíl Basalto), §3.6 reescrita (tarjeta flotante, hoja
+  superpuesta con asa, medidas en `layout.ts`, ficha y leyenda), §3.7 (solapes,
+  consola, capturas `ref-*`), §3.8 (glyphs, velo, colores por capítulo y tramo,
+  paleta por basemap), §3.10 nueva (galería y minimapa), §4 (`Trip.title` y
+  `Photo.focus`), §6 (Fonts API y eje `opsz`), §7 (SLICE 10) y §8 (sin
+  transiciones).
+- **`README.md`**: «Qué hace» con la interfaz nueva, `focus` y `trip.ts` en
+  «Añadir contenido», y `docs/captura.png` nueva (1280×720, Þingvellir sobre
+  satélite).
+- **Pasada final**: recorrido de las 9 paradas con las flechas en el build de
+  producción, a 1440×900 y 390×844: tarjeta, hoja, raíl, URL y ruta correctos
+  en todas. Sin errores de consola salvo una tesela de Esri que falló una vez
+  por red (responde 200 con CORS al repetirla).
 
 ## Pendiente
 
-1. **Cerrar el paso 8**:
-   - Acotar en el e2e de la galería los localizadores que con el minimapa
-     encuentran dos elementos (`canvas.maplibregl-canvas`,
-     `.maplibregl-ctrl-attrib` y `figcaption`) al mapa principal y a la figura
-     de la foto.
-   - Añadir los asserts del plan: dos canvas con la galería abierta en
-     escritorio, uno al cerrarla, uno tras abrir y cerrar cinco veces (el
-     contexto WebGL se libera: `isContextLost()` tras `remove()`), ninguno de
-     más en móvil, y la atribución del minimapa legible y dentro de la
-     ventana.
-   - Comprobar el zoom contra `Galeria.png` (parece más cerca de 8,5–9 que de
-     9,3) y que el mapa, creado con el diálogo aún cerrado (0×0), se
-     redimensiona bien al abrirse.
-   - Validación técnica y visual, y commit.
-2. **Paso 9, documentación y pasada final**:
-   - `docs/SPEC.md`: §1 y §3 (estado nuevo: `isOverview`, `photoIndex`,
-     `isGalleryOpen`, `openStory`), §3.4 (encuadres, vista general,
-     `cameraPadding`, atribución abajo a la izquierda, halo y etiqueta), §3.5
-     (marcas `aria-hidden`, días, teclado en `App`), §3.6 entera (tarjeta
-     flotante, hoja superpuesta con asa, alturas), §3.7 (capturas `ref-*`,
-     solapes, consola), §3.8 (colores por capítulo y tramo, variante oscura en
-     Positron, punteado, glyphs, velo del satélite), §4 (`Trip.title` y
-     `Photo.focus`), §6 (Fonts API, eje `opsz`), §7 (SLICE 10 «Rediseño
-     Basalto») y §8 (sin transiciones).
-   - `README.md` y una `docs/captura.png` nueva.
-   - Revisión final de todo el diff y recorrido manual de las 9 paradas en
-     `npm run preview`.
-3. **Notas para el autor**:
+1. **Traer `main` a la rama antes de unirla.** La rama sale del 29 de octubre
+   y `main` tiene después las 21 paradas hasta el 9 de mayo, la timeline
+   compacta de móvil (que el raíl nuevo seguramente sustituye) y el favicon con la versión
+   1.0.0. Habrá conflictos en `stops.ts`, `chapters.ts`, la timeline y los e2e,
+   y los capítulos nuevos necesitarán color.
+2. **Notas para el autor**:
    - El Playwright del repo pide `chromium_headless_shell-1234` y en esta
      máquina solo está el 1243: hace falta `npx playwright install` para que
      `npm run test:e2e` funcione sin la config temporal.
+   - Con Node 22 el build solo descarga las fuentes de Google detrás de un
+     proxy si se lanza con `NODE_USE_ENV_PROXY=1`.
    - Fuera del diseño: el `‹` al capítulo anterior en el raíl de móvil, la
      galería de móvil y la vista general de móvil.

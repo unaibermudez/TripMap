@@ -8,18 +8,23 @@ se resuelve en tiempo de build; no hay backend, ni base de datos, ni usuarios.
 
 🌍 **https://unaibermudez.github.io/TripMap/**
 
-![El mapa sobre satélite con la ruta siguiendo la carretera de circunvalación de Islandia, el panel de la parada y la línea de tiempo](docs/captura.png)
+![El mapa de Islandia sobre satélite, a pantalla completa, con la ruta en el color de cada capítulo, la tarjeta de Þingvellir a la derecha y el raíl de la línea de tiempo abajo](docs/captura.png)
 
 ## Qué hace
 
-- **Mapa** con la ruta completa en gris, la ya recorrida en color y una parada
-  por punto. Se puede ver sobre el mapa sobrio en grises o sobre foto de
-  satélite.
-- **Línea de tiempo** en dos niveles: los capítulos siempre visibles y las
-  paradas del capítulo activo expandidas dentro. Se navega con click, con
-  arrastre o con las flechas del teclado.
-- **Panel** con el título, las fechas, el texto y las fotos de la parada activa.
-  Lateral en escritorio, hoja desplegable en móvil.
+- **Mapa a pantalla completa**, con el resto de la interfaz flotando encima en
+  placas oscuras. La ruta va en el color de cada capítulo: sólida la ya
+  recorrida y punteada la que falta. Se puede ver sobre foto de satélite o
+  sobre el mapa sobrio en grises.
+- **Línea de tiempo** en un raíl abajo: el capítulo activo abierto, con sus
+  días y sus paradas, y los demás plegados a los lados. Se navega con click,
+  con arrastre o con las flechas del teclado.
+- **Tarjeta de la parada** con la foto, las fechas, el relato y los botones de
+  anterior y siguiente. Flota a la derecha en escritorio y es una hoja con asa
+  en móvil.
+- **Vista general** de todo el viaje, con una leyenda de los capítulos.
+- **Galería a pantalla completa** con las fotos de la parada y, en escritorio,
+  un minimapa que la sitúa.
 - **La URL refleja la parada** como `?stop=<id>`, así que cualquier momento del
   viaje se puede enlazar y el botón de atrás funciona.
 
@@ -46,7 +51,7 @@ mismas URLs que GitHub Pages.
 
 ## Añadir contenido
 
-Las tres entidades están en `src/data`, en TypeScript plano:
+Las paradas, los tramos y los capítulos están en `src/data`, en TypeScript plano:
 
 - `stops.ts` — las paradas, **en orden de viaje**. Su posición en el array es el
   orden canónico; las fechas son etiquetas, no ordenan nada.
@@ -56,8 +61,9 @@ Las tres entidades están en `src/data`, en TypeScript plano:
 - `chapters.ts` — los capítulos, con su color.
 
 Las fotos van en `public/photos` y se referencian desde la parada con su ruta
-absoluta (`/photos/loquesea.svg`), su pie y sus dimensiones, que son
-obligatorias para reservar el hueco antes de que carguen.
+absoluta (`/photos/loquesea.jpg`), su pie y sus dimensiones, que son
+obligatorias para reservar el hueco antes de que carguen. Si se recorta mal,
+`focus` indica el encuadre («50% 62%»). El título del viaje va en `trip.ts`.
 
 Al arrancar, el loader valida los datos con Zod y falla con un error que nombra
 lo que está mal: ids repetidos, un capítulo sin paradas, paradas de un mismo
@@ -75,8 +81,8 @@ navegar acaban cambiando el mismo índice de parada. La lógica pura vive en
 `src/lib` y se prueba sin DOM.
 
 El razonamiento detrás de cada decisión —por qué el spline se calcula por tramo,
-por qué la escala de la línea de tiempo es uniforme, por qué el panel no flota
-sobre el mapa— está en **[docs/SPEC.md](docs/SPEC.md)**.
+por qué la escala de la línea de tiempo es uniforme, por qué la galería es un
+`<dialog>` que sigue al estado— está en **[docs/SPEC.md](docs/SPEC.md)**.
 
 ## Despliegue
 

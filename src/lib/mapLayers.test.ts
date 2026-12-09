@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { basemapById, LABEL_FONT_STACK } from '@/lib/basemap';
+import { basemapById, LABEL_FONT_STACK, SATELLITE_PLACES_LAYER } from '@/lib/basemap';
 import {
   filtersFor,
   LAYER,
+  minimapHiddenLayers,
   minimapLayers,
   SOURCE_MINIMAP,
   SOURCE_LEGS,
@@ -215,5 +216,28 @@ describe('minimapLayers', () => {
     expect(dark).not.toBe('#E2B35C');
     expect(halo?.paint).toMatchObject({ 'circle-stroke-color': dark });
     expect(stop?.paint).toMatchObject({ 'circle-color': dark, 'circle-stroke-color': '#FFFFFF' });
+  });
+});
+
+describe('minimapHiddenLayers', () => {
+  it('oculta los rótulos y la capa de referencia del satélite, y deja la imagen', () => {
+    expect(
+      minimapHiddenLayers([
+        { id: 'esri-imagery', type: 'raster' },
+        { id: SATELLITE_PLACES_LAYER, type: 'raster' },
+        { id: 'water', type: 'fill' },
+        { id: 'roads', type: 'line' },
+        { id: 'place_town', type: 'symbol' },
+      ]),
+    ).toEqual([SATELLITE_PLACES_LAYER, 'place_town']);
+  });
+
+  it('en el style del satélite solo queda la imagen', () => {
+    const style = basemapById('satellite').style;
+    if (typeof style === 'string') throw new Error('el satélite es un style escrito a mano');
+    const hidden = minimapHiddenLayers(style.layers);
+    expect(style.layers.map((layer) => layer.id).filter((id) => !hidden.includes(id))).toEqual([
+      'esri-imagery',
+    ]);
   });
 });

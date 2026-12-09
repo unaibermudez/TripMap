@@ -12,13 +12,19 @@ decisiones tomadas.
 
 ## 1. Producto
 
-Interfaz de dos zonas:
+El **mapa interactivo ocupa toda la pantalla** y el resto de la interfaz flota
+encima como placas oscuras (el rediseño «Basalto», SLICE 10):
 
-- **Mapa interactivo**, ocupando la mayor parte de la pantalla. Dibuja la ruta
-  aproximada del viaje y marca las paradas. Al seleccionar una parada se
-  muestra un panel con fotos, texto y fechas.
-- **Línea de tiempo**, en la parte inferior. Permite avanzar y retroceder por
-  el viaje. Está sincronizada con el mapa en ambos sentidos.
+- **Mapa**, a sangre. Dibuja la ruta aproximada del viaje y marca las paradas.
+- **Título del viaje**, arriba a la izquierda, y una barra con los encuadres
+  («Parada actual», «Todo el viaje») y el tipo de mapa.
+- **Tarjeta de la parada**, a la derecha en escritorio (hoja inferior en
+  móvil): foto, datos, relato y navegación anterior/siguiente. En la vista
+  general se cambia por una ficha y una leyenda de capítulos.
+- **Raíl de la línea de tiempo**, abajo. Permite avanzar y retroceder por el
+  viaje. Está sincronizado con el mapa en ambos sentidos.
+- **Galería a pantalla completa**, con las fotos de la parada y, en
+  escritorio, un minimapa que la sitúa.
 
 Volumen objetivo: más de 100 paradas agrupadas en capítulos (por país o por
 bloque narrativo), y varios cientos de fotos. **Es la escala para la que se
@@ -152,11 +158,18 @@ Existe **un único estado central**. El mapa, la timeline y el panel de
 contenido leen de él y escriben en él. Nunca se comunican entre sí
 directamente ni se sincronizan con efectos cruzados.
 
-El estado contiene como mínimo:
+El estado contiene:
 
-- `currentStopIndex`
-- `currentChapterId` (derivado de `stops[currentStopIndex].chapterId`)
-- estado de UI del panel
+- `currentStopIndex`, y el capítulo derivado de
+  `stops[currentStopIndex].chapterId`
+- `isScrubbing` (§3.3) y `basemapId` (§3.8)
+- estado de UI: `isPanelOpen` (hoja de móvil), `isOverview` (vista general),
+  `photoIndex` (foto visible de la parada) e `isGalleryOpen`
+
+Ninguno de los de UI toca la URL ni el historial. Al cambiar de verdad de
+parada, `goToStop` pone `photoIndex` a 0, cierra la galería y sale de la vista
+general en un único `set`. `openStory` sale de la vista general y despliega la
+hoja a la vez («abrir el relato»).
 
 Todas las formas de navegar hacen exactamente lo mismo, cambiar
 `currentStopIndex`:
@@ -232,13 +245,28 @@ Decisiones del SLICE 4.
   no como estado de React: un cambio de `isScrubbing` no debe repintar el mapa.
 - **El `flyTo` no es `essential`**, de modo que quien tenga activado
   `prefers-reduced-motion` obtiene un salto en vez de un vuelo.
-- **Encuadres del mapa (`MapControls`).** Dos botones arriba a la izquierda:
-  "Parada actual" hace `flyTo` a la parada activa con zoom 9, y "Vista general"
-  hace `fitBounds` de `tripBounds` (todas las paradas y todos los tramos). No
-  navegan, solo mueven la cámara, así que no pasan por el store: los callbacks
-  viven en `MapView`, que es quien tiene la instancia.
-- **La atribución la pone el style de Positron.** No se duplica a mano: basta
-  con no desactivar el control de atribución (§2.3).
+- **La cámara deja libre el hueco de las placas.** `cameraPadding` (en
+  `src/lib/layout.ts`, con tests) calcula el padding según el tamaño, la vista
+  general y la hoja: en escritorio, el título arriba, la tarjeta (o la ficha)
+  a la derecha y el raíl abajo; en móvil, el título arriba y la hoja abajo.
+  Un único efecto de `MapView` lleva la cámara: salta en el primer encuadre y
+  durante el arrastre, vuela al cambiar de parada, encuadra todo el viaje en
+  la vista general y vuelve a la parada al salir. Si solo cambia lo que tapan
+  las placas, reencuadra sin animación, o retoma el vuelo en marcha con el
+  padding nuevo. El zoom de parada es 7,35 en escritorio y 6,2 en móvil; entre
+  paradas se respeta el del usuario.
+- **La vista general es estado (`isOverview`), no un callback.** «Todo el
+  viaje» llama a `showOverview` y «Parada actual» a `exitOverview`; la cámara
+  hace `fitBounds` de `tripBounds` sin acercarse más que un punto por debajo
+  del zoom de parada. Si ya se está en ese estado, vuelven a encuadrar por si
+  el usuario ha movido el mapa.
+- **La parada actual lleva halo y etiqueta.** Un halo bajo su punto y el
+  nombre a la derecha del marcador, en una línea. Orden de las capas, de abajo
+  arriba: casing, tramos recorridos, tramos pendientes, halo, paradas
+  visitadas, pendientes, la actual y la etiqueta (`tripLayers` en
+  `src/lib/mapLayers.ts`); cambiar de parada es un `setFilter` (`filtersFor`).
+- **La atribución va abajo a la izquierda, sin compactar**, sobre el raíl o
+  sobre la hoja (también mientras se arrastra), y nunca bajo una placa (§2.3).
 
 ### 3.5 La timeline abre un solo capítulo y colapsa el resto
 
@@ -263,12 +291,18 @@ largos las paradas dejaban de caber.
   `startScrub` y el salto, y el `pointerup` hace `endScrub`; la capa de URL ya
   convierte eso en una única entrada de historial (§3.3). No hace falta un
   manejador de click aparte que duplique la traducción de posición a índice.
-- **La navegación por teclado es un listener de `window`, y el mapa deja de
-  atender las flechas** (`keyboard: false`). El canvas de MapLibre las procesa
+- **La navegación por teclado es un único listener de `window`, en `App`, y
+  el mapa deja de atender las flechas** (`keyboard: false`). `keyAction`
+  (`src/lib/keyboard.ts`) decide qué hace cada tecla según el estado: con la
+  galería abierta las flechas pasan fotos y Esc la cierra; si no, las flechas
+  cambian de parada. El canvas de MapLibre las procesa
   antes de que lleguen a `window` en cuanto tiene el foco, así que después de
   hacer click en un pin las flechas habrían desplazado el mapa en vez de cambiar
   de parada.
-- **La pista de paradas es un `slider` de ARIA, y los capítulos botones.** Con
+- **La pista de paradas es un `slider` de ARIA, y los capítulos botones.** Las
+  marcas de las paradas y de los días son `aria-hidden`: el único control
+  enfocable de la pista es el `slider`, con el nombre de la parada en
+  `aria-valuetext`. Con
   más de 100 paradas, un botón por parada llenaría el tabulador de paradas; el
   `slider` es una sola parada de foco y las flechas ya son su interacción
   natural. Los capítulos son una docena y sí son botones.
@@ -276,29 +310,50 @@ largos las paradas dejaban de caber.
   (`scrollLeftFor`): si la parada activa ya está a la vista con un hueco de una
   franja a los lados, no se toca nada. Centrar en cada cambio movería la pista
   bajo el dedo durante el arrastre.
+- **Raíl Basalto.** Placa oscura de 84 px en escritorio y 44 en móvil. La
+  pista lleva una marca por día (`dayMarks`), el tramo recorrido y el nombre
+  de la parada actual, recortado con puntos suspensivos si no cabe
+  (`labelRoom`). En móvil, título, puntos y botones al capítulo anterior y al
+  siguiente.
 - **Las fechas se parten a mano en `src/lib/dates.ts`.** Son días de calendario:
   pasarlas por `Date` las interpreta como medianoche UTC y las muestra corridas
   un día en cualquier huso al oeste de Greenwich.
 
-### 3.6 El panel es el mismo marcado en escritorio y en móvil
+### 3.6 Tarjeta flotante en escritorio, hoja superpuesta en móvil
 
-Decisiones del SLICE 6.
+Decisiones del SLICE 6, rehechas en el SLICE 10 (Basalto).
 
-- **Panel lateral y hoja inferior son el mismo componente**, con variantes `md:`
-  de Tailwind. No hay media query en JavaScript: consultarla en el cliente
-  obligaría a un primer render sin saber el ancho y a arrastrar un listener de
-  `resize`, y la diferencia entre los dos modos es puramente de disposición.
-- **El panel no flota sobre el mapa: ocupa su sitio en el flujo.** En móvil se
-  apila entre el mapa y la timeline, y el mapa se encoge. Una hoja superpuesta
-  taparía la atribución de OSM y CARTO, que va abajo a la derecha del mapa y
-  tiene que seguir viéndose (§2.3). MapLibre observa el tamaño de su contenedor,
-  así que el cambio de alto no necesita ningún `resize` a mano.
+- **El mismo marcado en los dos tamaños**, con variantes `md:` de Tailwind,
+  sin media query en JavaScript. `StopPanel` es solo el marco (el `aside`
+  «Detalle de la parada»); dentro, piezas con una responsabilidad cada una:
+  `StopHero` (foto, contador y pantalla completa), `PhotoStrip` (miniaturas),
+  `StopMeta` (capítulo, título y datos), `Markdown` y `StopNav`.
+- **Escritorio: tarjeta flotante** de 448 px, de arriba abajo con margen de 24,
+  sobre el mapa. El relato se desplaza por dentro; la foto y las miniaturas van
+  fuera, encima, para no perder el foco al cambiar de parada. El contenedor que
+  se desplaza lleva la parada como `key`, así que cada parada se lee desde
+  arriba sin ningún efecto.
+- **Móvil: hoja superpuesta con asa** (`BottomSheet`). Recogida mide 248 px
+  (asa 18, raíl 44, cabecera y navegación 56) y enseña la cabecera y la
+  navegación; desplegada, `max(248, min(560, alto − 200))`, con foto, datos y
+  relato en un solo desplazamiento. El asa es un `button` con `aria-expanded`:
+  un toque o el teclado alternan, y el arrastre deja la altura en una variable
+  CSS mientras dura y encaja en la más cercana al soltar. La hoja ya no ocupa
+  sitio en el flujo: la atribución sube con ella (`--sheet-h`), así que sigue
+  viéndose (§2.3).
+- **Las medidas viven en `src/lib/layout.ts`** y se pasan como variables CSS a
+  la raíz de la isla (`layoutCssVars`): el CSS y la cámara (§3.4) leen los
+  mismos números.
 - **La hoja empieza cerrada y su estado vive en el store**, que es donde se
-  guarda el estado de UI del panel (§3). En un móvil lo primero que hay que ver
-  es el mapa; la cabecera con el título y las fechas queda siempre visible y el
-  botón despliega el resto. En escritorio nadie mira ese estado.
+  guarda el estado de UI del panel (§3). En escritorio nadie mira ese estado.
 - **Los botones de anterior y siguiente están fuera de la parte plegable.** Se
-  puede recorrer el viaje con la hoja cerrada, sin perder el mapa de vista.
+  puede recorrer el viaje con la hoja cerrada, sin perder el mapa de vista. En
+  los extremos se marcan con `aria-disabled` y no con `disabled`, que quitaría
+  el foco al botón que llevó hasta ahí.
+- **En la vista general**, en escritorio la tarjeta se cambia por una ficha de
+  340 px (`OverviewChip`, «Abrir el relato de <parada>», que llama a
+  `openStory`) y una leyenda de capítulos (`ChaptersLegend`). En móvil la ficha
+  va en el sitio de la cabecera de la hoja recogida.
 - **El markdown se resuelve en `src/lib/markdown.ts` y se pinta como elementos
   de React**, nunca con HTML inyectado. Es un subconjunto deliberado —párrafos,
   negrita, cursiva y enlaces— en vez de una dependencia de markdown: es lo que
@@ -332,6 +387,14 @@ Decisiones del SLICE 7.
   (§3.6).
 - **El desbordamiento se mide caja por caja, no por el scroll de la página.** El
   `body` es `overflow-hidden`: ahí `scrollWidth` nunca delata nada.
+- **Las placas no se pisan.** Título, barra, tarjeta o ficha, leyenda, raíl y
+  atribución se comprueban dos a dos a varios tamaños (1440×900, 1024×768,
+  800×800 y móvil), también en la vista general.
+- **Cualquier error de consola hace fallar el test**, aunque la página siga en
+  pie: un 404 de glyphs o de una tesela no rompe nada, pero deja el mapa sin
+  etiquetas o con huecos.
+- **Capturas `ref-*` al tamaño del diseño** (1440×900 y 390×844), para
+  compararlas con el lienzo de Basalto.
 
 **Lo que encontró la revisión de capturas.** El cursor de la timeline dibujaba
 su tirador justo encima de la marca de la parada activa, y las dos se solapaban
@@ -357,15 +420,26 @@ mayor, de modo que la tapa en vez de duplicarla.
   de style; registrarlos dentro los iría duplicando.
 - **El satélite son teselas raster de Esri**, sin token, con la capa de
   referencia encima para los topónimos y las fronteras, que la foto sola no
-  trae. Al ser raster no hace falta ni glyphs ni sprite, y la atribución de Esri
-  va en cada source: es su condición de uso, igual que la de CARTO (§2.3). Ojo
-  al orden `{z}/{y}/{x}` de la URL, que es el de ArcGIS y no el habitual.
-- **Cada basemap trae los colores de la ruta.** El gris de Positron desaparece
-  sobre la foto aérea, y el blanco se confunde con las fronteras y las costas
-  que dibuja la capa de referencia de Esri: en satélite la ruta pendiente es
-  violeta y la recorrida ámbar.
-- **El selector va arriba a la derecha del mapa.** Abajo a la derecha está la
-  atribución, que tiene que verse entera (§2.3, §3.6).
+  trae. La atribución de Esri va en cada source: es su condición de uso, igual
+  que la de CARTO (§2.3). Ojo al orden `{z}/{y}/{x}` de la URL, que es el de
+  ArcGIS y no el habitual.
+- **Glyphs en el satélite**, para la etiqueta de la parada actual: el servidor
+  de Carto sin segmento de versión (`GLYPHS_URL`) y la pila `Montserrat
+  SemiBold, Open Sans Bold, Noto Sans Regular`. La etiqueta usa Montserrat y no
+  la sans de la interfaz: es una limitación de los glyphs, aceptada.
+- **Velo del satélite.** El diseño oscurece la foto con un velo de basalto al
+  22 %; se aproxima con `raster-brightness-max` 0,78 en la capa de imagen, no
+  en la de referencia.
+- **Colores por capítulo y por tramo.** Cada tramo es una línea
+  (`legsCollection`) en el color del capítulo de su parada de llegada. La ruta
+  recorrida va en ese color y la pendiente, punteada, encima, para que se vea
+  cuando la ruta vuelve sobre sus pasos. Cada basemap trae su paleta
+  (`MapPalette`): en satélite, casing oscuro y pendiente blanquecina; en
+  Positron, casing blanco, pendiente `#5B6B71` y el color del capítulo
+  oscurecido hasta 3:1 sobre blanco (`darkenForContrast`), traducido con un
+  `match` en la capa para que los datos no dependan del basemap.
+- **El selector va en la barra, junto a los encuadres.** La atribución, abajo a
+  la izquierda, tiene que verse entera (§2.3, §3.4).
 
 ### 3.9 El sitio cuelga de `/TripMap/`, también en local
 
@@ -388,9 +462,42 @@ Decisiones del despliegue en GitHub Pages.
   en cada pasada: es verificación visual para cuando se toca el layout, no una
   puerta de despliegue.
 
+### 3.10 La galería es un `<dialog>` que sigue al store
+
+Decisiones del SLICE 10.
+
+- **Un `<dialog>` nativo en modal**, montado en `App` (sigue habiendo una sola
+  isla). Un único efecto hace de puente: `showModal()` cuando `isGalleryOpen`
+  pasa a `true` y `close()` cuando pasa a `false`. En modal el resto de la
+  página queda inerte y, al cerrar, el navegador devuelve el foco al botón de
+  pantalla completa. El contenido solo existe con la galería abierta, así que
+  las fotos no se descargan hasta entonces.
+- **Esc tiene un solo camino**: el listener de `App` cierra la galería en el
+  store y cancela la tecla, así que el diálogo no recibe `cancel` y se cierra
+  una sola vez. Lo que sí llegue (el gesto de atrás de Android) también pasa por
+  el store.
+- **Solo el mapa detrás del velo.** Con la galería abierta, la raíz lleva
+  `data-gallery-open` y el CSS oculta las placas con `visibility: hidden` (no
+  se desmontan, para que el foco pueda volver). La atribución del basemap se
+  queda a la vista.
+- **Escritorio o móvil por ancho y alto** (variante `gallery-wide`: 768 px de
+  ancho y 600 de alto). Un móvil apaisado tiene el ancho de `md:` pero no el
+  alto, y usa la disposición de móvil: foto a todo el ancho, pie debajo y
+  miniaturas que se desplazan, sin flechas laterales.
+- **El minimapa (`GalleryMinimap`) es un segundo MapLibre**, sin interacción,
+  solo en `gallery-wide`: ocultarlo con CSS no evitaría crear el contexto
+  WebGL. Se crea en el frame siguiente a abrir la galería, con el diálogo ya a
+  su tamaño (creado a 0×0, la parada salía en la esquina), y `remove()` al
+  cerrar suelta el contexto. Zoom fijo de 7,6 (`MINIMAP_ZOOM`): sitúa la
+  parada, no la encuadra con sus vecinas. Oculta los rótulos y la capa de
+  referencia del basemap (`minimapHiddenLayers`), como en el diseño, y lleva
+  su propia atribución, a 9 px para caber entera en 240×150.
+
 ## 4. Modelo de datos
 
-Tres entidades más `Photo`. Definidas con Zod y validadas al cargar.
+Tres entidades más `Photo`, y el título del viaje (`Trip.title`, en
+`src/data/trip.ts`, que da el título de la página y la placa de arriba a la
+izquierda). Definidas con Zod y validadas al cargar.
 
 ### Stop
 
@@ -405,8 +512,12 @@ como dos letras mayúsculas.
 ### Photo
 
 ```
-src, caption (opcional), date (opcional), width, height
+src, caption (opcional), date (opcional), width, height, focus (opcional)
 ```
+
+`focus` es el encuadre de la foto cuando se recorta (`object-position` en
+porcentajes, «50% 62%», de 0 a 100). Lo usan la tarjeta, las miniaturas y la
+ficha; la galería enseña la foto entera y no lo necesita.
 
 `width` y `height` son obligatorios para reservar espacio y evitar layout
 shift. Sin pipeline de imágenes (fuera del alcance de la v1) hay que
@@ -476,6 +587,12 @@ Decisiones tomadas en el SLICE 0.
   compilador nativo todavía no expone la API programática de la que depende
   (ver [withastro/roadmap#1321](https://github.com/withastro/roadmap/discussions/1321)).
   No subir a 7 hasta que Astro lo soporte.
+- **Fuentes con el Fonts API de Astro** (`fonts` en `astro.config.mjs` y
+  `<Font>` en la página): Newsreader para los títulos, Schibsted Grotesk para
+  el texto e IBM Plex Mono para los datos. El build las descarga de Google y
+  las sirve desde `_astro/fonts/`, sin peticiones a Google desde el navegador.
+  Newsreader se pide con su eje de tamaño óptico (`opsz` 6..72), como en el
+  diseño: sin él los títulos salen algo más anchos.
 - **Alias `@/*` → `./src/*`**, sin `baseUrl`, que está deprecado desde TS 6.
 - **Vitest en entorno `node` por defecto.** Los tests que necesiten DOM lo
   piden por fichero con `// @vitest-environment jsdom`. `environmentMatchGlobs`
@@ -531,6 +648,12 @@ commits salvo petición expresa.
   reposición de las capas del viaje al cambiar de style (§3.8). ✅
 - **SLICE 9 — Repositorio y despliegue.** `git init`, README, `base` del sitio y
   workflow de GitHub Actions que publica en Pages (§3.9). ✅
+- **SLICE 10 — Rediseño Basalto.** Tema oscuro con el mapa a sangre y placas
+  encima, implementado en nueve pasos desde el
+  [lienzo de Basalto](https://claude.ai/artifact/PvzT1QCRRHEUr8FEtXCZCw):
+  fuentes y tokens, store y teclado, capas del mapa, raíl, armazón, tarjeta y
+  vista general, galería, minimapa y documentación. Bitácora en
+  [docs/rediseno-basalto.md](rediseno-basalto.md). ✅
 
 ## 8. Fuera del alcance de la v1
 
@@ -542,6 +665,10 @@ commits salvo petición expresa.
 
 El deploy estaba aquí y salió del cajón en el SLICE 9 (§3.9); el cálculo de
 rutas reales por carretera, en el §9.
+
+El rediseño Basalto no añade transiciones: la hoja encaja sin animar, el tramo
+recorrido de la timeline crece de golpe y la única animación sigue siendo el
+`flyTo`.
 
 ## 9. Pipeline de rutas por carretera
 

@@ -3,7 +3,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { basemapById } from '@/lib/basemap';
 import { formatCoords } from '@/lib/format';
 import { isGalleryWide } from '@/lib/layout';
-import { MINIMAP_ZOOM, minimapLayers, SOURCE_MINIMAP } from '@/lib/mapLayers';
+import { MINIMAP_ZOOM, minimapHiddenLayers, minimapLayers, SOURCE_MINIMAP } from '@/lib/mapLayers';
 import { minimapLabel } from '@/lib/panelText';
 import { selectCurrentChapter, selectCurrentStop } from '@/lib/store';
 import { useTripStore } from '@/lib/tripStore';
@@ -61,6 +61,9 @@ function Minimap() {
       // global.css para el mapa grande. Sin `compact`, el texto se ve entero.
       created.addControl(new AttributionControl({ compact: false }), 'bottom-right');
       created.on('style.load', () => {
+        for (const id of minimapHiddenLayers(created.getStyle().layers)) {
+          created.setLayoutProperty(id, 'visibility', 'none');
+        }
         created.addSource(SOURCE_MINIMAP, {
           type: 'geojson',
           data: { type: 'Point', coordinates: [...stop.coords] },

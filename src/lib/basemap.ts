@@ -51,6 +51,9 @@ export const LABEL_FONT_STACK: readonly string[] = [
   'Noto Sans Regular',
 ];
 
+/** La capa de referencia del satélite: topónimos y fronteras sobre la foto. */
+export const SATELLITE_PLACES_LAYER = 'esri-places';
+
 /** Brillo máximo de la foto de satélite: el velo oscuro del diseño. */
 export const SATELLITE_BRIGHTNESS_MAX = 0.78;
 
@@ -99,7 +102,7 @@ const SATELLITE_STYLE: StyleSpec = {
       source: 'esri-imagery',
       paint: { 'raster-brightness-max': SATELLITE_BRIGHTNESS_MAX },
     },
-    { id: 'esri-places', type: 'raster', source: 'esri-places' },
+    { id: SATELLITE_PLACES_LAYER, type: 'raster', source: 'esri-places' },
   ],
 };
 
