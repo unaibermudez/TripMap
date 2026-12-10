@@ -53,6 +53,7 @@ mismas URLs que GitHub Pages.
 | `npm run test:e2e` | Playwright: layout en escritorio y móvil, con capturas en `e2e/screenshots` |
 | `npm run typecheck` | `astro check` + `tsc --noEmit` |
 | `npm run roads` | Genera la ruta real por carretera de los tramos en coche o bus que aún no la tengan |
+| `npm run photos` | Redimensiona las fotos de `photos-src/` y las deja en webp en `public/photos/` |
 
 ## Añadir contenido
 
@@ -66,9 +67,13 @@ Los datos están en `src/data`, en TypeScript plano:
 - `chapters.ts` — los capítulos, con su color.
 - `trip.ts` — el título del viaje, que encabeza la página.
 
-Las fotos van en `public/photos` y se referencian desde la parada con su ruta
-absoluta (`/photos/loquesea.svg`), su pie y sus dimensiones, que son
-obligatorias para reservar el hueco antes de que carguen. Con `focus`
+Las fotos van en `public/photos`, en una carpeta por viaje, y se referencian
+desde la parada con su ruta absoluta (`/photos/islandia/kerid-1.jpg`), su pie y
+sus dimensiones, que son obligatorias para reservar el hueco antes de que
+carguen. `npm run photos` las prepara: coge los originales de
+`photos-src/<viaje>/` (no se versiona), los deja a 1600 px en webp en
+`public/photos/<viaje>/` e imprime el `src`, el `width` y el `height` de cada
+una, listos para pegar. Con `focus`
 (`"50% 62%"`) se elige qué parte de la foto se ve cuando la tarjeta la recorta.
 
 Al arrancar, el loader valida los datos con Zod y falla con un error que nombra

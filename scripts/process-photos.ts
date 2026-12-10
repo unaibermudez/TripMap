@@ -1,5 +1,5 @@
 import { mkdir, readdir } from 'node:fs/promises';
-import { extname, join, parse } from 'node:path';
+import { dirname, extname, join, parse, relative, sep } from 'node:path';
 import sharp from 'sharp';
 
 const SOURCE_DIR = 'photos-src';
@@ -18,32 +18,38 @@ interface ProcessedPhoto {
   height: number;
 }
 
+/** Rutas relativas a `photos-src/`, subcarpetas incluidas (una por viaje). */
 async function listSourceFiles(): Promise<string[]> {
-  const entries = await readdir(SOURCE_DIR, { withFileTypes: true }).catch(() => {
-    throw new Error(
-      `No existe "${SOURCE_DIR}/". Crea la carpeta y pon ahí las fotos originales antes de ejecutar el script.`,
-    );
-  });
+  const entries = await readdir(SOURCE_DIR, { withFileTypes: true, recursive: true }).catch(
+    () => {
+      throw new Error(
+        `No existe "${SOURCE_DIR}/". Crea la carpeta y pon ahí las fotos originales antes de ejecutar el script.`,
+      );
+    },
+  );
 
   return entries
     .filter(
       (entry) => entry.isFile() && SUPPORTED_EXTENSIONS.has(extname(entry.name).toLowerCase()),
     )
-    .map((entry) => entry.name)
+    .map((entry) => relative(SOURCE_DIR, join(entry.parentPath, entry.name)))
     .sort();
 }
 
 /**
  * Redimensiona al máximo definido (sin recortar ni ampliar fotos ya pequeñas),
- * corrige la orientación EXIF y convierte a webp. El nombre de fichero se
- * conserva tal cual lo deja el autor en `photos-src/`, así que ya debe seguir
- * la convención `<id-de-parada>-<descripción>` antes de procesarlo.
+ * corrige la orientación EXIF y convierte a webp. La ruta se conserva tal cual
+ * la deja el autor en `photos-src/` (`islandia/kerid-1.jpg` acaba en
+ * `public/photos/islandia/kerid-1.webp`), así que el nombre ya debe seguir la
+ * convención `<id-de-parada>-<descripción>` antes de procesarlo.
  */
 async function processPhoto(file: string): Promise<ProcessedPhoto> {
-  const outputName = `${parse(file).name}.webp`;
+  const { dir, name } = parse(file);
+  const outputFile = join(dir, `${name}.webp`);
   const inputPath = join(SOURCE_DIR, file);
-  const outputPath = join(OUTPUT_DIR, outputName);
+  const outputPath = join(OUTPUT_DIR, outputFile);
 
+  await mkdir(dirname(outputPath), { recursive: true });
   const info = await sharp(inputPath)
     .rotate()
     .resize({
@@ -55,7 +61,9 @@ async function processPhoto(file: string): Promise<ProcessedPhoto> {
     .webp({ quality: WEBP_QUALITY })
     .toFile(outputPath);
 
-  return { file, src: `/photos/${outputName}`, width: info.width, height: info.height };
+  // En Windows `join` devuelve barras invertidas; el `src` de los datos es una URL.
+  const src = `/photos/${outputFile.split(sep).join('/')}`;
+  return { file, src, width: info.width, height: info.height };
 }
 
 async function main(): Promise<void> {
@@ -64,8 +72,6 @@ async function main(): Promise<void> {
     console.log(`No hay fotos en "${SOURCE_DIR}/".`);
     return;
   }
-
-  await mkdir(OUTPUT_DIR, { recursive: true });
 
   const results: ProcessedPhoto[] = [];
   for (const file of files) {

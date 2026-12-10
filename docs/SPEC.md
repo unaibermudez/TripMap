@@ -1110,8 +1110,10 @@ mano cada vez que hay fotos nuevas que meter en el repo, con `npm run photos`.
   igual que hoy, el esquema de `src/lib/schema.ts` no cambia, y `withBase`
   las sigue sirviendo exactamente igual (§3.9).
 - **Lee de `photos-src/`** (fuera de `public/`, sin versionar) **y escribe en
-  `public/photos/`.** El nombre de fichero se conserva tal cual, solo cambia
-  la extensión: hay que nombrarlas ya con la convención
+  `public/photos/`, con las mismas subcarpetas.** Las fotos de cada viaje van
+  en la suya (`photos-src/islandia/kerid-1.jpg` →
+  `public/photos/islandia/kerid-1.webp`). La ruta se conserva tal cual, solo
+  cambia la extensión: hay que nombrarlas ya con la convención
   `<id-de-parada>-<descripción>` antes de procesarlas.
 - **Redimensiona al lado más largo, sin recortar ni ampliar** (`fit: 'inside'`,
   `withoutEnlargement: true` de `sharp`), corrige la orientación EXIF con
