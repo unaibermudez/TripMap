@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { trip as fixture } from '@/data';
 import { loadTrip } from '@/lib/loader';
 import {
-  chapterBounds,
   legGeometries,
   tripBounds,
   type RoadRouteTable,
@@ -222,61 +221,6 @@ describe('legGeometries — tabla de rutas por carretera (§9)', () => {
 
     expect(coordinates).not.toContainEqual([5, -8]);
     expect(coordinates.length).toBeGreaterThan(3);
-  });
-});
-
-describe('chapterBounds', () => {
-  it('encierra las paradas del capítulo y solo esas', () => {
-    const trip = makeTrip();
-    const [minX, minY, maxX, maxY] = chapterBounds(trip, legGeometries(trip), 'norte');
-
-    // "norte" son [0, 0] y [10, 0], unidas por una recta: el via del leg b→c,
-    // que sale del capítulo, no cuenta.
-    expect(minX).toBeCloseTo(0, 10);
-    expect(minY).toBeCloseTo(0, 10);
-    expect(maxX).toBeCloseTo(10, 10);
-    expect(maxY).toBeCloseTo(0, 10);
-  });
-
-  it('incluye los tramos interiores del capítulo, no solo las paradas', () => {
-    const trip = makeTrip();
-    const bounds = chapterBounds(trip, legGeometries(trip), 'sur');
-
-    // Las dos paradas de "sur" están en latitud 10, pero el leg c→d sube hasta
-    // el via en [15, 20].
-    expect(bounds[3]).toBeGreaterThan(19);
-  });
-
-  it('falla si el capítulo no existe', () => {
-    const trip = makeTrip();
-    expect(() => chapterBounds(trip, legGeometries(trip), 'este')).toThrow(/"este"/);
-  });
-
-  it('con los datos reales encierra las paradas de su capítulo', () => {
-    const geometries = legGeometries(fixture);
-
-    for (const chapter of fixture.chapters) {
-      const [minX, minY, maxX, maxY] = chapterBounds(fixture, geometries, chapter.id);
-      const own = fixture.stops.filter((stop) => stop.chapterId === chapter.id);
-
-      expect(own.length).toBeGreaterThan(0);
-      for (const stop of own) {
-        expect(stop.coords[0]).toBeGreaterThanOrEqual(minX);
-        expect(stop.coords[0]).toBeLessThanOrEqual(maxX);
-        expect(stop.coords[1]).toBeGreaterThanOrEqual(minY);
-        expect(stop.coords[1]).toBeLessThanOrEqual(maxY);
-      }
-    }
-  });
-
-  it('con los datos reales no se estira hasta el capítulo siguiente', () => {
-    const [, minY] = chapterBounds(fixture, legGeometries(fixture), 'circulo-dorado');
-    const firstOfNext = stopAt(fixture, 6);
-
-    // "circulo-dorado" no baja de Keflavík; "costa-sur" arranca en
-    // Seljalandsfoss, más al sur que cualquier parada o tramo interior de él.
-    expect(firstOfNext.id).toBe('seljalandsfoss');
-    expect(firstOfNext.coords[1]).toBeLessThan(minY);
   });
 });
 

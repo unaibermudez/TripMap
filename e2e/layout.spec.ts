@@ -133,7 +133,7 @@ function overlays(page: Page) {
     rail: page.getByRole('region', { name: 'Línea de tiempo del viaje' }),
     titulo: page.getByRole('heading', { level: 1 }).locator('..'),
     // La barra de escritorio y la columna de iconos de móvil.
-    controles: page.getByRole('button', { name: 'Todo el viaje' }).locator('..'),
+    controles: page.getByRole('group', { name: 'Encuadre del mapa' }).locator('..'),
     hoja: page.getByRole('button', { name: /el relato$/ }).locator('..'),
     // Solo en la vista general de escritorio.
     leyenda: page.getByRole('region', { name: 'Capítulos' }),
@@ -916,7 +916,7 @@ test.describe('vista general', () => {
     await openTrip(page);
     const desktop = testInfo.project.name === 'escritorio';
     const todo = page.getByRole('button', { name: 'Todo el viaje' });
-    const parada = page.getByRole('button', { name: 'Parada actual', exact: true });
+    const parada = page.getByRole('button', { name: 'Centrar en la parada actual' });
     const ficha = page.getByRole('button', { name: 'Abrir el relato de Aeropuerto de Keflavík' });
     const { leyenda } = overlays(page);
     const siguiente = page.getByRole('button', { name: /Siguiente/ });
@@ -988,6 +988,12 @@ test.describe('vista general', () => {
     await parada.click();
     await expect(todo).toHaveAttribute('aria-pressed', 'false');
     await expect(siguiente).toHaveCount(1);
+
+    // Y Esc, también.
+    await todo.click();
+    await expect(todo).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    await expect(todo).toHaveAttribute('aria-pressed', 'false');
   });
 });
 

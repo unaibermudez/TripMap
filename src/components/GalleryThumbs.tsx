@@ -1,6 +1,6 @@
-import { revealThumb } from '@/components/PhotoStrip';
+import { revealThumb } from '@/components/revealThumb';
 import { withBase } from '@/lib/assets';
-import { galleryThumbLabel } from '@/lib/panelText';
+import { photoLabel } from '@/lib/panelText';
 import { selectCurrentStop } from '@/lib/store';
 import { tripStore, useTripStore } from '@/lib/tripStore';
 
@@ -16,15 +16,15 @@ export function GalleryThumbs() {
   return (
     // El relleno de 4 px deja sitio al anillo de la activa, que el desplazamiento
     // recortaría; el margen negativo lo descuenta. En escritorio se para antes
-    // del minimapa (abajo a la derecha, 240 px más el margen).
-    <div className="thin-scroll mx-[-4px] mt-2 mb-[-4px] flex shrink-0 gap-2 overflow-x-auto p-1 gallery-wide:mt-[-4px] gallery-wide:mr-[284px] gallery-wide:ml-[92px]">
+    // del minimapa, como el pie (Gallery.tsx), descontando ese relleno.
+    <div className="thin-scroll mx-[-4px] mt-2 mb-[-4px] flex shrink-0 gap-2 overflow-x-auto p-1 gallery-wide:mt-[-4px] gallery-wide:mr-[calc(var(--minimap-w)+44px)] gallery-wide:ml-[92px]">
       {stop.photos.map((photo, index) => {
         const isActive = index === photoIndex;
         return (
           <button
             key={index}
             type="button"
-            aria-label={galleryThumbLabel(index, photo)}
+            aria-label={photoLabel('Foto', index, photo)}
             aria-current={isActive ? 'true' : undefined}
             ref={isActive ? revealThumb : undefined}
             onClick={() => tripStore.getState().setPhoto(index)}

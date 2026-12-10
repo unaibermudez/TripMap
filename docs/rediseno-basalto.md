@@ -521,7 +521,8 @@ Decisiones del autor:
   la galería, a 24 px, como en Galeria: un `figure` de 240 px con el mapa de
   240×150 (filo blanco al 12 %, radio 2) y, 8 px debajo, el nombre de la
   parada y sus coordenadas (`formatCoords`) en mono de 11 px. Usa el style del
-  basemap activo, centrado en la parada a `MINIMAP_ZOOM` (8,6), con una sola
+  basemap activo sin la capa de referencia (`minimapStyle`), centrado en la
+  parada a `MINIMAP_ZOOM` (7,6), con una sola
   source GeoJSON (el punto de la parada) y dos capas circle: halo de radio 13
   y punto de radio 6 en el color del capítulo (`palette.chapterColor`, que en
   Positron lo oscurece) con el borde de la paleta. Nunca marcadores de DOM.
@@ -538,17 +539,21 @@ Decisiones del autor:
   `resize`: si la ventana cambia con la galería abierta, el minimapa aparece o
   se va.
 - **Atribución**: la del basemap activo, sin `compact` (el texto entero), en la
-  esquina de abajo a la derecha del minimapa, en 9 px sobre placa al 78 %
+  esquina de abajo a la derecha del minimapa, en 10 px sobre placa al 78 %
   (`.gallery-minimap` en `global.css`; la de abajo a la izquierda es del mapa
   grande). En satélite ocupa dos líneas al pie del mapa; el punto queda libre.
   Es la desviación del diseño, que no la tiene.
 - **Nombre accesible**: el canvas, que MapLibre marca como región, se llama
   «Ubicación de <parada> en el mapa» (`minimapLabel`, con la opción `locale`).
-- **Zoom**: medido en `Galeria.png`, la punta norte de Þingvallavatn queda unos
-  20 px por debajo del punto (unos 170 m por píxel). Con 8,2 la escala del lago
-  se parece más, pero la capa de referencia del satélite pone «Bláskógabyggð»
-  encima del punto; se queda en 8,6. La foto del diseño es más clara: aquí
-  lleva el velo del satélite (`raster-brightness-max`).
+- **Zoom y fondo**: en `Galeria.png` la punta norte de Þingvallavatn roza el
+  halo del punto y el minimapa abarca unos 40 km (unos 170 m por píxel), que
+  con las teselas de 512 px de MapLibre a 64° N es el zoom 7,6. El minimapa es
+  solo la foto, como en el diseño: `minimapStyle` quita la capa de referencia
+  de Esri (sus topónimos tapaban el punto a esa escala) y deja la atribución,
+  que viene de la source de la imagen. La foto del diseño es más clara: aquí
+  lleva el velo del satélite (`raster-brightness-max`). La validación pidió
+  este ajuste: el primer valor, 8,6, salía de la cuenta con teselas de 256 px
+  y quedaba el doble de cerca.
 - **Funciones puras** con tests: `minimapLayers`, `SOURCE_MINIMAP` y
   `MINIMAP_ZOOM` en `mapLayers.ts`, `isGalleryWide` en `layout.ts` y
   `minimapLabel` en `panelText.ts`.
@@ -598,6 +603,30 @@ Decisiones del autor:
   (1440×900, satélite, tarjeta con foto y raíl).
 - **`docs/TODO.md`**: no tenía nada que este rediseño cierre; no cambia.
 - **Validación**: typecheck y tests en verde (sin cambios de código).
+
+### Revisión final
+
+Pasada de limpieza sobre todo el diff del rediseño, después del paso 9:
+
+- **Cámara**: la decisión de cómo moverse (saltar, volar, encuadrar el viaje,
+  solo cambiar el padding o retomar un vuelo cortado) sale de `MapView` a una
+  función pura, `cameraMove` en `src/lib/camera.ts`, con sus tests. `MapView`
+  solo ejecuta lo que devuelve. A mitad de un vuelo, el zoom de destino es el
+  del vuelo y no el del alejamiento intermedio: pulsar deprisa ya no aleja el
+  mapa poco a poco.
+- **Teclado**: Esc sale de la vista general (`keyAction`), además de cerrar la
+  galería.
+- **Barra**: los dos botones de encuadre van en un grupo «Encuadre del mapa».
+  El de la parada se llama «Centrar en la parada actual», para no chocar con el
+  cursor de la timeline, que también se llama «Parada actual»; el texto visible
+  sigue siendo el del diseño.
+- **Código muerto**: se quitan `chapterBounds` y sus tests, y las constantes y
+  tipos exportados que nadie importaba. `revealThumb` pasa a su propio fichero
+  (`src/components/revealThumb.ts`) y `photoLabel` sirve para la tarjeta y la
+  galería con su prefijo.
+- **Minimapa**: su ancho es `--minimap-w` (`layoutCssVars`), del que cuelgan
+  también el pie y las miniaturas de la galería.
+- **Validación**: typecheck, 316 tests y e2e (28 en verde y 6 omitidos).
 
 ## Notas para el autor
 

@@ -5,8 +5,9 @@ function key(name: string, modifiers: Partial<Omit<KeyInput, 'key'>> = {}): KeyI
   return { key: name, altKey: false, ctrlKey: false, metaKey: false, ...modifiers };
 }
 
-const closed = { isGalleryOpen: false };
-const open = { isGalleryOpen: true };
+const closed = { isGalleryOpen: false, isOverview: false };
+const open = { isGalleryOpen: true, isOverview: false };
+const overview = { isGalleryOpen: false, isOverview: true };
 
 describe('keyAction con la galería cerrada', () => {
   it('las flechas cambian de parada', () => {
@@ -16,6 +17,21 @@ describe('keyAction con la galería cerrada', () => {
 
   it('Escape no hace nada', () => {
     expect(keyAction(key('Escape'), closed)).toBeNull();
+  });
+});
+
+describe('keyAction en la vista general', () => {
+  it('Escape sale de ella', () => {
+    expect(keyAction(key('Escape'), overview)).toBe('exitOverview');
+  });
+
+  it('las flechas siguen cambiando de parada', () => {
+    expect(keyAction(key('ArrowRight'), overview)).toBe('next');
+    expect(keyAction(key('ArrowLeft'), overview)).toBe('prev');
+  });
+
+  it('con la galería abierta encima, Escape cierra la galería', () => {
+    expect(keyAction(key('Escape'), { isGalleryOpen: true, isOverview: true })).toBe('closeGallery');
   });
 });
 
@@ -43,6 +59,7 @@ describe('keyAction con otras teclas o modificadores', () => {
       for (const name of ['ArrowRight', 'ArrowLeft', 'Escape']) {
         expect(keyAction(key(name, { [modifier]: true }), closed)).toBeNull();
         expect(keyAction(key(name, { [modifier]: true }), open)).toBeNull();
+        expect(keyAction(key(name, { [modifier]: true }), overview)).toBeNull();
       }
     }
   });

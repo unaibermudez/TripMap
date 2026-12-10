@@ -4,6 +4,7 @@ import {
   basemapById,
   DEFAULT_BASEMAP_ID,
   GLYPHS_URL,
+  minimapStyle,
   otherBasemap,
   SATELLITE_BRIGHTNESS_MAX,
 } from '@/lib/basemap';
@@ -141,5 +142,28 @@ describe('otherBasemap', () => {
   it('da siempre el que no está activo', () => {
     expect(otherBasemap('satellite').id).toBe('positron');
     expect(otherBasemap('positron').id).toBe('satellite');
+  });
+});
+
+describe('minimapStyle', () => {
+  it('en el satélite deja solo la foto, con su atribución', () => {
+    const style = minimapStyle(basemapById('satellite'));
+    if (typeof style === 'string') throw new Error('el satélite es un style entero');
+
+    expect(Object.keys(style.sources)).toEqual(['esri-imagery']);
+    expect(style.layers.map((layer) => layer.id)).toEqual(['esri-imagery']);
+    const imagery = style.sources['esri-imagery'];
+    expect(imagery?.type === 'raster' ? imagery.attribution : undefined).toMatch(/Esri/);
+  });
+
+  it('no toca el style del satélite del mapa grande', () => {
+    minimapStyle(basemapById('satellite'));
+    const { style } = basemapById('satellite');
+    if (typeof style === 'string') throw new Error('el satélite es un style entero');
+    expect(Object.keys(style.sources)).toContain('esri-places');
+  });
+
+  it('deja Positron tal cual', () => {
+    expect(minimapStyle(basemapById('positron'))).toBe(basemapById('positron').style);
   });
 });

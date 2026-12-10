@@ -1,19 +1,8 @@
+import { revealThumb } from '@/components/revealThumb';
 import { withBase } from '@/lib/assets';
 import { photoLabel } from '@/lib/panelText';
 import { selectCurrentStop } from '@/lib/store';
 import { tripStore, useTripStore } from '@/lib/tripStore';
-
-/**
- * El `ref` de la miniatura activa: la trae a la vista cuando la tira se
- * desplaza, al cambiar de foto o al montarse. Fuera del componente para que sea
- * estable y solo se llame cuando cambia la activa. Espera al siguiente frame
- * porque la galería monta sus miniaturas con el diálogo aún cerrado, sin caja
- * que desplazar: lo abre justo después, en un efecto.
- */
-export function revealThumb(element: HTMLButtonElement | null): void {
-  if (element === null) return;
-  requestAnimationFrame(() => element.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
-}
 
 /**
  * Una miniatura por foto, bajo la foto de la tarjeta de escritorio. Elegir una
@@ -34,7 +23,7 @@ export function PhotoStrip() {
             // reutilizan y el que tenía el foco lo conserva.
             key={index}
             type="button"
-            aria-label={photoLabel(index, photo)}
+            aria-label={photoLabel('Ver foto', index, photo)}
             aria-current={isActive ? 'true' : undefined}
             ref={isActive ? revealThumb : undefined}
             onClick={() => tripStore.getState().setPhoto(index)}

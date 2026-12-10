@@ -15,6 +15,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MapControls } from '@/components/MapControls';
 import { basemapById } from '@/lib/basemap';
+import { cameraMove, type Flight, type Framing } from '@/lib/camera';
 import {
   cameraPadding,
   focusZoom,
@@ -22,7 +23,6 @@ import {
   overviewMargin,
   overviewMaxZoom,
   paddingDelta,
-  samePadding,
   type Padding,
   type Size,
 } from '@/lib/layout';
@@ -45,12 +45,6 @@ import { tripStore, useTripStore } from '@/lib/tripStore';
 
 const FLY_DURATION_MS = 1500;
 
-/** Destino de un vuelo a una parada en curso, para retomarlo si cambia el padding. */
-interface Flight {
-  center: [number, number];
-  zoom: number;
-}
-
 /**
  * Encuadra el viaje entero con `padding` libre alrededor, sin acercarse más que
  * `overviewMaxZoom` (un viaje corto no debe quedar más cerca que una parada).
@@ -68,13 +62,6 @@ function fitTrip(
     maxZoom: overviewMaxZoom(width),
     ...(animate ? { duration: FLY_DURATION_MS } : { animate: false }),
   });
-}
-
-/** Lo último que se encuadró: de ahí sale si la cámara tiene que moverse. */
-interface Framing {
-  stopIndex: number;
-  isOverview: boolean;
-  padding: Padding;
 }
 
 interface TripData {
@@ -213,8 +200,9 @@ export function MapView() {
     const map = mapRef.current;
     if (map === null || !isStyleReady) return;
 
-    // Cambiar de parada solo mueve los filtros: los datos no se tocan, así que
-    // cuesta lo mismo con 10 paradas que con 1000.
+    // Cambiar de parada solo mueve los filtros: los datos no se tocan. MapLibre
+    // vuelve a teselar la source GeoJSON con cada filtro, de sobra rápido para
+    // cientos de paradas.
     for (const [layerId, filter] of Object.entries(filtersFor(currentStopIndex))) {
       map.setFilter(layerId, filter);
     }
@@ -228,39 +216,35 @@ export function MapView() {
     if (map === null || !isStyleReady || size === null || stop === undefined) return;
 
     const padding = cameraPadding(size, { isOverview, isPanelOpen });
-    const previous = framing.current;
-    framing.current = { stopIndex: currentStopIndex, isOverview, padding };
+    const next = { stopIndex: currentStopIndex, isOverview, padding };
+    const move = cameraMove({
+      previous: framing.current,
+      next,
+      stopCoords: stop.coords,
+      focusZoom: focusZoom(size.width),
+      isScrubbing: tripStore.getState().isScrubbing,
+      isMoving: map.isMoving(),
+      flight: flight.current,
+      zoom: map.getZoom(),
+    });
+    framing.current = next;
 
-    const viewChanged =
-      previous === null ||
-      previous.stopIndex !== currentStopIndex ||
-      previous.isOverview !== isOverview;
-    if (!viewChanged && samePadding(previous.padding, padding)) return;
-
-    // Lo primero salta: no hay nada de donde venir. Mientras se arrastra el
-    // cursor de la timeline el vuelo no daría tiempo a terminar antes del
-    // siguiente cambio (§3.3). Y si solo ha cambiado lo que tapan las placas
-    // (la hoja, el tamaño), se reencuadra en el sitio.
-    const animate = previous !== null && viewChanged && !tripStore.getState().isScrubbing;
-
-    if (isOverview) {
-      fitTrip(map, bounds, padding, size.width, animate || map.isMoving());
-      return;
+    switch (move.type) {
+      case 'none':
+        return;
+      case 'fit':
+        fitTrip(map, bounds, padding, size.width, move.animate);
+        return;
+      case 'fly':
+        flyToStop(map, { center: move.center, zoom: move.zoom }, padding);
+        return;
+      case 'jump':
+        map.jumpTo({ center: move.center, zoom: move.zoom, padding });
+        return;
+      case 'repad':
+        map.jumpTo({ padding });
+        return;
     }
-
-    if (!viewChanged) {
-      const target = flight.current;
-      if (target !== null && map.isMoving()) flyToStop(map, target, padding);
-      else map.jumpTo({ padding });
-      return;
-    }
-
-    // Al llegar de la vista general o al arrancar se acerca a la parada; entre
-    // paradas se respeta el zoom que haya puesto el usuario.
-    const zoom =
-      previous === null || previous.isOverview ? focusZoom(size.width) : map.getZoom();
-    if (animate) flyToStop(map, { center: stop.coords, zoom }, padding);
-    else map.jumpTo({ center: stop.coords, zoom, padding });
   }, [isStyleReady, size, currentStopIndex, isOverview, isPanelOpen, trip, bounds]);
 
   const flyToStop = (map: MapLibreMap, target: Flight, padding?: Padding) => {

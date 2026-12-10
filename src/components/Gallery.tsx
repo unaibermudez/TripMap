@@ -189,11 +189,11 @@ function GalleryContent() {
           />
         </div>
         {/* Siempre está, aunque no haya pie, para que las miniaturas no salten.
-            En escritorio se para antes del minimapa: 240 px contra el margen
-            derecho. Si el pie no cabe en su fila (en
+            En escritorio se para antes del minimapa: su ancho más el margen
+            derecho y un hueco igual. Si el pie no cabe en su fila (en
             escritorio estrecho), la fila crece y la foto encoge; el relleno de
             abajo lo separa del anillo de la miniatura activa. */}
-        <figcaption className="mt-3 flex shrink-0 flex-wrap items-baseline gap-x-4 gap-y-1 gallery-wide:mt-5 gallery-wide:mr-72 gallery-wide:ml-24 gallery-wide:min-h-14 gallery-wide:content-start gallery-wide:pb-3">
+        <figcaption className="mt-3 flex shrink-0 flex-wrap items-baseline gap-x-4 gap-y-1 gallery-wide:mt-5 gallery-wide:mr-[calc(var(--minimap-w)+48px)] gallery-wide:ml-24 gallery-wide:min-h-14 gallery-wide:content-start gallery-wide:pb-3">
           {photo.caption !== undefined && (
             <span className="text-sm leading-[normal] text-ui gallery-wide:text-base">
               {photo.caption}

@@ -73,8 +73,8 @@ function snapEndpoints(coordinates: readonly Position[], from: Position, to: Pos
  * `roadRoutes` tiene un valor por defecto (los datos reales) para poder
  * inyectar una tabla de prueba en los tests sin tocar el fichero generado.
  *
- * Es lo caro de todo esto, así que se calcula una vez por viaje: `routeLine`,
- * `partialRouteLine` y `chapterBounds` parten de lo que devuelve.
+ * Es lo caro de todo esto, así que se calcula una vez por viaje:
+ * `legsCollection` y `tripBounds` parten de lo que devuelve.
  */
 export function legGeometries(
   trip: Trip,
@@ -93,36 +93,6 @@ export function legGeometries(
     const coordinates = legCoordinates(leg, from, to, roadRoutes);
     return snapEndpoints(coordinates, from.coords, to.coords);
   });
-}
-
-/**
- * Bounding box del capítulo: sus paradas y los tramos de ruta que quedan dentro
- * de él, que con un `via` pueden salirse del rectángulo de las paradas.
- */
-export function chapterBounds(
-  trip: Trip,
-  geometries: readonly Position[][],
-  chapterId: string,
-): BBox {
-  const coordinates: Position[] = [];
-
-  for (const [index, stop] of trip.stops.entries()) {
-    if (stop.chapterId !== chapterId) continue;
-    coordinates.push(stop.coords);
-
-    const next = trip.stops[index + 1];
-    const geometry = geometries[index];
-    if (next?.chapterId === chapterId && geometry !== undefined) {
-      coordinates.push(...geometry);
-    }
-  }
-
-  if (coordinates.length === 0) {
-    throw new Error(`El capítulo "${chapterId}" no tiene ninguna parada.`);
-  }
-
-  const points: MultiPoint = { type: 'MultiPoint', coordinates };
-  return bbox(points);
 }
 
 /**

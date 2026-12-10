@@ -174,6 +174,7 @@ describe('layoutCssVars', () => {
     expect(vars['--rail-h']).toBe('84px');
     expect(vars['--attrib-bottom']).toBe('116px');
     expect(vars['--chip-w']).toBe('340px');
+    expect(vars['--minimap-w']).toBe('240px');
     expect(vars['--sheet-collapsed']).toBe('248px');
     expect(vars['--sheet-half']).toBe('max(248px, min(560px, 100dvh - 200px))');
   });

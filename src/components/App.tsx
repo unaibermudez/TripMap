@@ -29,7 +29,7 @@ export function App() {
   useEffect(() => syncStoreWithUrl(tripStore), []);
 
   // Un único listener para toda la página: qué hace cada tecla depende del
-  // estado (galería abierta o no) y eso lo decide `keyAction`.
+  // estado (galería abierta, vista general) y eso lo decide `keyAction`.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const state = tripStore.getState();

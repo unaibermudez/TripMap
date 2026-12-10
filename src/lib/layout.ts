@@ -5,79 +5,79 @@
  */
 
 /** Por debajo de este ancho la interfaz es la de móvil (el `md` de Tailwind). */
-export const MOBILE_MAX_WIDTH = 768;
+const MOBILE_MAX_WIDTH = 768;
 
 /**
  * Desde este ancho la barra de controles cabe en la fila del título, entre su
  * placa y la tarjeta (24 + 175 + 24 + 413 + 496 ≈ 1132). Por debajo, y hasta
  * móvil, va debajo del título y solo con iconos.
  */
-export const WIDE_MIN_WIDTH = 1140;
+const WIDE_MIN_WIDTH = 1140;
 
 /** Escritorio: separación de las placas con el borde y entre ellas. */
-export const MARGIN = 24;
-export const CARD_WIDTH = 448;
-export const RAIL_HEIGHT = 84;
+const MARGIN = 24;
+const CARD_WIDTH = 448;
+const RAIL_HEIGHT = 84;
 /** 44 px de botones más el borde de la placa, que va por dentro de la caja. */
-export const TOOLBAR_HEIGHT = 46;
+const TOOLBAR_HEIGHT = 46;
 /** Placa del título: rótulo, título de 36 px y fechas, medida en el navegador. */
-export const TITLE_PLATE_HEIGHT = 106;
+const TITLE_PLATE_HEIGHT = 106;
 /** Hueco entre el título y la barra cuando esta va debajo. */
-export const TOOLBAR_STACK_GAP = 12;
+const TOOLBAR_STACK_GAP = 12;
 /**
  * Vista general: la ficha de la parada sustituye a la tarjeta, arriba a la
  * derecha y bajo la barra; la leyenda de capítulos, abajo a la derecha sobre el
  * raíl. Las dos miden lo mismo de ancho.
  */
-export const CHIP_WIDTH = 340;
+const CHIP_WIDTH = 340;
 /** Hueco entre la barra y la ficha: la deja a 84 px del borde, como el diseño. */
-export const CHIP_GAP = 14;
+const CHIP_GAP = 14;
 /** Hueco entre el raíl y la leyenda. */
-export const LEGEND_GAP = 20;
+const LEGEND_GAP = 20;
 /**
  * Opacidad del fondo de las placas y del raíl. En la vista general suben un
  * poco, como en el diseño, que la pinta sobre Positron.
  */
-export const PLATE_ALPHA = 0.9;
-export const OVERVIEW_PLATE_ALPHA = 0.92;
-export const RAIL_ALPHA = 0.92;
-export const OVERVIEW_RAIL_ALPHA = 0.94;
+const PLATE_ALPHA = 0.9;
+const OVERVIEW_PLATE_ALPHA = 0.92;
+const RAIL_ALPHA = 0.92;
+const OVERVIEW_RAIL_ALPHA = 0.94;
 /** Hueco entre la atribución y la placa que tiene debajo. */
-export const ATTRIBUTION_GAP = 8;
+const ATTRIBUTION_GAP = 8;
 
 /** Móvil. */
-export const MOBILE_MARGIN = 12;
-export const MOBILE_RAIL_HEIGHT = 44;
+const MOBILE_MARGIN = 12;
+const MOBILE_RAIL_HEIGHT = 44;
 export const ICON_BUTTON = 44;
 /** Placa del título en una línea: título de 22 px y fechas. */
-export const MOBILE_TITLE_PLATE_HEIGHT = 42;
-export const MOBILE_ATTRIBUTION_GAP = 6;
-export const MOBILE_ATTRIBUTION_INSET = 8;
-export const GRABBER_HEIGHT = 18;
+const MOBILE_TITLE_PLATE_HEIGHT = 42;
+const MOBILE_ATTRIBUTION_GAP = 6;
+const MOBILE_ATTRIBUTION_INSET = 8;
+const GRABBER_HEIGHT = 18;
 /**
  * Hoja recogida: asa (18) + raíl (44) + cabecera de la parada + navegación
  * (56), como en el diseño de móvil.
  */
 export const SHEET_COLLAPSED_HEIGHT = 248;
-export const SHEET_HALF_MAX_HEIGHT = 560;
+const SHEET_HALF_MAX_HEIGHT = 560;
 /** Lo que se deja de mapa por encima de la hoja a media altura. */
-export const SHEET_HALF_MAP_ROOM = 200;
+const SHEET_HALF_MAP_ROOM = 200;
 
 /**
  * Zoom de una parada: el de la vista regional del diseño en cada tamaño,
  * medido sobre las distancias entre paradas de las referencias.
  */
-export const FOCUS_ZOOM_DESKTOP = 7.35;
-export const FOCUS_ZOOM_MOBILE = 6.2;
+const FOCUS_ZOOM_DESKTOP = 7.35;
+const FOCUS_ZOOM_MOBILE = 6.2;
 /** La vista general nunca se acerca más que esto por debajo del zoom de parada. */
-export const OVERVIEW_ZOOM_OUT = 1;
+const OVERVIEW_ZOOM_OUT = 1;
 
 export interface Size {
   width: number;
   height: number;
 }
 
-export interface LayoutState {
+interface LayoutState {
   isOverview: boolean;
   isPanelOpen: boolean;
 }
@@ -94,7 +94,9 @@ export function isMobileWidth(width: number): boolean {
 }
 
 /** Alto mínimo de la disposición de escritorio de la galería. */
-export const GALLERY_WIDE_MIN_HEIGHT = 600;
+const GALLERY_WIDE_MIN_HEIGHT = 600;
+/** Ancho del minimapa de la galería; el pie y las miniaturas se paran antes. */
+const MINIMAP_WIDTH = 240;
 
 /**
  * La variante `gallery-wide` de global.css (768 de ancho y 600 de alto), para
@@ -235,6 +237,7 @@ export function layoutCssVars(
     '--chip-w': px(CHIP_WIDTH),
     '--chip-top': px(MARGIN + TOOLBAR_HEIGHT + CHIP_GAP),
     '--legend-bottom': px(MARGIN + RAIL_HEIGHT + LEGEND_GAP),
+    '--minimap-w': px(MINIMAP_WIDTH),
     '--plate-alpha': String(state.isOverview ? OVERVIEW_PLATE_ALPHA : PLATE_ALPHA),
     '--rail-alpha': String(state.isOverview ? OVERVIEW_RAIL_ALPHA : RAIL_ALPHA),
     '--attrib-bottom': px(MARGIN + RAIL_HEIGHT + ATTRIBUTION_GAP),

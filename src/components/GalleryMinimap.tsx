@@ -1,6 +1,6 @@
 import { AttributionControl, MapLibreMap } from 'maplibre-gl';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { basemapById } from '@/lib/basemap';
+import { basemapById, minimapStyle } from '@/lib/basemap';
 import { formatCoords } from '@/lib/format';
 import { isGalleryWide } from '@/lib/layout';
 import { MINIMAP_ZOOM, minimapLayers, SOURCE_MINIMAP } from '@/lib/mapLayers';
@@ -48,7 +48,7 @@ function Minimap() {
       const basemap = basemapById(basemapId);
       const created = new MapLibreMap({
         container,
-        style: basemap.style,
+        style: minimapStyle(basemap),
         center: stop.coords,
         zoom: MINIMAP_ZOOM,
         interactive: false,
@@ -78,10 +78,10 @@ function Minimap() {
   }, [stop, chapter, basemapId]);
 
   return (
-    <figure className="absolute right-6 bottom-6 m-0 flex w-60 flex-col gap-2">
+    <figure className="absolute right-6 bottom-6 m-0 flex w-[var(--minimap-w)] flex-col gap-2">
       <div
         ref={containerRef}
-        className="gallery-minimap h-[150px] w-60 overflow-hidden rounded-[2px] border border-white/12"
+        className="gallery-minimap h-[150px] w-[var(--minimap-w)] overflow-hidden rounded-[2px] border border-white/12"
       />
       <figcaption className="flex justify-between font-mono text-[11px] leading-[normal] text-secondary">
         <span>{stop.name}</span>

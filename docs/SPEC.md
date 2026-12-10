@@ -792,7 +792,9 @@ Decisiones del SLICE 10.
 - **El minimapa** (`GalleryMinimap`) es un segundo MapLibre, abajo a la
   derecha de la galería: 240×150, con el nombre de la parada y sus
   coordenadas debajo. Sin interacción (`interactive: false`), con el style del
-  basemap activo, centrado en la parada a un zoom fijo (`MINIMAP_ZOOM`, 8,6) y
+  basemap activo sin la capa de referencia de Esri (`minimapStyle`: solo la
+  foto, como en el diseño; la atribución sigue), centrado en la parada a un
+  zoom fijo (`MINIMAP_ZOOM`, 7,6) y
   con una sola source GeoJSON y dos capas circle, el halo y el punto en el
   color del capítulo (`minimapLayers`). Nunca marcadores de DOM (§2.5).
   - **Se crea al abrir y se quita al cerrar.** Vive en el contenido de la

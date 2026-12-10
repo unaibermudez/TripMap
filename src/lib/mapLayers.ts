@@ -1,8 +1,7 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import { LABEL_FONT_STACK, type MapPalette } from '@/lib/basemap';
+import { LABEL_FONT_STACK, type MapPalette, type StyleSpec } from '@/lib/basemap';
 
 /** `maplibre-gl` no reexporta los tipos del style-spec, así que se sacan de las firmas. */
-type StyleSpec = Exclude<NonNullable<Parameters<MapLibreMap['setStyle']>[0]>, string>;
 export type LayerSpec = StyleSpec['layers'][number];
 export type Filter = NonNullable<Parameters<MapLibreMap['setFilter']>[1]>;
 type CirclePaint = NonNullable<Extract<LayerSpec, { type: 'circle' }>['paint']>;
@@ -194,13 +193,12 @@ export const SOURCE_MINIMAP = 'minimap-stop';
 
 /**
  * Zoom del minimapa de la galería. En Galeria, a 240×150, la punta norte de
- * Þingvallavatn queda unos 20 px por debajo de Þingvellir, a unos 3 km: unos
- * 170 m por píxel, unos 40 km de ancho. Con 8,2 la escala se parece más,
- * pero la capa de referencia del satélite pone «Bláskógabyggð» encima del
- * punto.
+ * Þingvallavatn roza el halo de Þingvellir y el minimapa abarca unos 40 km:
+ * unos 170 m por píxel, que con las teselas de 512 px de MapLibre a 64° N es
+ * el zoom 7,6.
  * Fijo: el minimapa sitúa la parada, no la encuadra con sus vecinas.
  */
-export const MINIMAP_ZOOM = 8.6;
+export const MINIMAP_ZOOM = 7.6;
 
 /**
  * Las dos capas del minimapa: el halo y el punto de la parada, como en

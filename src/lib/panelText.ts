@@ -23,7 +23,7 @@ export function chipEyebrow(chapterTitle: string, index: number, total: number):
   return `${chapterTitle} · ${formatIndex(index, total)}`;
 }
 
-export interface StepTarget {
+interface StepTarget {
   /** El nombre de la parada vecina o, en los extremos, el del principio o el fin. */
   name: string;
   /** `false` en los extremos del viaje, donde el botón queda desactivado. */
@@ -43,9 +43,16 @@ export function stepTargets(
   };
 }
 
-/** El nombre de una miniatura: qué foto abre y, si lo tiene, su pie. */
-export function photoLabel(index: number, photo: Pick<Photo, 'caption'>): string {
-  const number = `Ver foto ${index + 1}`;
+/**
+ * El nombre de una miniatura: qué foto abre y, si lo tiene, su pie. "Ver foto 3"
+ * en la tira del relato; "Foto 3" en la galería, que ya está viendo fotos.
+ */
+export function photoLabel(
+  prefix: 'Ver foto' | 'Foto',
+  index: number,
+  photo: Pick<Photo, 'caption'>,
+): string {
+  const number = `${prefix} ${index + 1}`;
   return photo.caption ? `${number}: ${photo.caption}` : number;
 }
 
@@ -62,12 +69,6 @@ export function minimapLabel(stopName: string): string {
 /** "Foto 3 de 6": el contador de la cabecera de la galería. */
 export function galleryCounter(index: number, total: number): string {
   return `Foto ${index + 1} de ${total}`;
-}
-
-/** El nombre de una miniatura de la galería: "Foto 3: <pie>", o "Foto 3" sin pie. */
-export function galleryThumbLabel(index: number, photo: Pick<Photo, 'caption'>): string {
-  const number = `Foto ${index + 1}`;
-  return photo.caption ? `${number}: ${photo.caption}` : number;
 }
 
 /**

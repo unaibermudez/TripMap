@@ -3,9 +3,9 @@ import { darkenForContrast } from '@/lib/color';
 
 /**
  * `maplibre-gl` no reexporta el tipo del style-spec, así que se saca de la
- * firma, igual que el de los filtros en `MapView`.
+ * firma, igual que el de los filtros en `mapLayers.ts`.
  */
-type StyleSpec = Exclude<NonNullable<Parameters<MapLibreMap['setStyle']>[0]>, string>;
+export type StyleSpec = Exclude<NonNullable<Parameters<MapLibreMap['setStyle']>[0]>, string>;
 
 export type BasemapId = 'positron' | 'satellite';
 
@@ -148,6 +148,23 @@ export const BASEMAP_LIST: readonly Basemap[] = [BASEMAPS.satellite, BASEMAPS.po
 
 export function basemapById(id: BasemapId): Basemap {
   return BASEMAPS[id];
+}
+
+/**
+ * El style del minimapa de la galería: en el diseño es solo la foto, sin la
+ * capa de referencia, cuyos topónimos y fronteras tapan el punto a esa
+ * escala. La atribución de Esri sigue, porque la trae la source de la imagen.
+ * Positron se queda como está.
+ */
+export function minimapStyle(basemap: Basemap): string | StyleSpec {
+  const { style } = basemap;
+  if (typeof style === 'string') return style;
+  const { 'esri-places': _places, ...sources } = style.sources;
+  return {
+    ...style,
+    sources,
+    layers: style.layers.filter((layer) => !('source' in layer) || layer.source !== 'esri-places'),
+  };
 }
 
 /** El basemap al que cambia el botón de móvil: con dos, siempre el que no está. */

@@ -4,7 +4,6 @@ import {
   chipEyebrow,
   galleryCounter,
   galleryLabel,
-  galleryThumbLabel,
   legendDetail,
   minimapLabel,
   photoAlt,
@@ -73,13 +72,13 @@ describe('stepTargets', () => {
 
 describe('photoLabel y photoAlt', () => {
   it('numera desde 1 y añade el pie', () => {
-    expect(photoLabel(0, { caption: 'El lago verde' })).toBe('Ver foto 1: El lago verde');
-    expect(photoLabel(5, { caption: 'El cráter' })).toBe('Ver foto 6: El cráter');
+    expect(photoLabel('Ver foto', 0, { caption: 'El lago verde' })).toBe('Ver foto 1: El lago verde');
+    expect(photoLabel('Ver foto', 5, { caption: 'El cráter' })).toBe('Ver foto 6: El cráter');
   });
 
   it('sin pie, solo el número', () => {
-    expect(photoLabel(2, {})).toBe('Ver foto 3');
-    expect(photoLabel(2, { caption: '' })).toBe('Ver foto 3');
+    expect(photoLabel('Ver foto', 2, {})).toBe('Ver foto 3');
+    expect(photoLabel('Ver foto', 2, { caption: '' })).toBe('Ver foto 3');
   });
 
   it('con pie el alt va vacío: lo describe el figcaption', () => {
@@ -107,11 +106,11 @@ describe('textos de la galería', () => {
   });
 
   it('la miniatura lleva el número y, si lo hay, el pie', () => {
-    expect(galleryThumbLabel(2, { caption: 'La falla entre placas' })).toBe(
+    expect(photoLabel('Foto', 2, { caption: 'La falla entre placas' })).toBe(
       'Foto 3: La falla entre placas',
     );
-    expect(galleryThumbLabel(0, {})).toBe('Foto 1');
-    expect(galleryThumbLabel(0, { caption: '' })).toBe('Foto 1');
+    expect(photoLabel('Foto', 0, {})).toBe('Foto 1');
+    expect(photoLabel('Foto', 0, { caption: '' })).toBe('Foto 1');
   });
 });
 
