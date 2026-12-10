@@ -33,7 +33,7 @@ y datos en monoespaciada.
 
 Volumen objetivo: más de 100 paradas agrupadas en capítulos (por país o por
 bloque narrativo), y varios cientos de fotos. **Es la escala para la que se
-diseña, no la que hay cargada**: el contenido actual son 9 paradas reales de una prueba de tres días.
+diseña, no la que hay cargada**: el contenido actual son 30 paradas reales de un viaje de once días a Islandia.
 Lo introduce el autor a mano en el repositorio.
 
 ## 2. Decisiones cerradas
@@ -685,7 +685,11 @@ cursor.
   (`SATELLITE_BRIGHTNESS_MAX`), no en la de referencia, cuyos rótulos se
   quedan como están.
 - **La ruta lleva el color de cada capítulo.** Los capítulos tienen un color
-  propio (`#E2B35C` el Círculo Dorado y `#8EC9D6` la Costa Sur), y cada tramo
+  propio, claro y algo apagado para leerse sobre las placas oscuras (≥7:1) y
+  sobre el satélite: ámbar `#E2B35C` (Círculo Dorado), glaciar `#8EC9D6` (Costa
+  Sur), violeta `#B7A3E8` (Glaciares del sureste), musgo `#9DC88D` (Este y
+  norte), coral `#E8907A` (Oeste y Snæfellsnes) y brezo `#DE9CC4` (Reikiavik y
+  despedida). Cada tramo
   se pinta en el del capítulo de la parada a la que llega (`legsCollection`),
   igual que las paradas visitadas, el halo y la parada actual. Lo pendiente
   no lleva color de capítulo: es un neutro punteado.

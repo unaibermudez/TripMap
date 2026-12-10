@@ -6,7 +6,7 @@ que se pueda contar como una secuencia de paradas, desde una vuelta a un país
 hasta un recorrido de varios años. Todo el contenido vive en el repositorio y
 se resuelve en tiempo de build; no hay backend, ni base de datos, ni usuarios.
 
-🌍 **https://unaibermudez.github.io/TripMap/**
+🌍 **https://unaibermudez.github.io/TripMap/** · versión **1.0.0**
 
 ![El mapa de satélite del suroeste de Islandia con la ruta en el color del capítulo, el título del viaje arriba a la izquierda, la tarjeta de Þingvellir con su foto a la derecha y el raíl de la línea de tiempo abajo](docs/captura.png)
 

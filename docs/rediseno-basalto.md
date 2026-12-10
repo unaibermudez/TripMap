@@ -628,6 +628,28 @@ Pasada de limpieza sobre todo el diff del rediseño, después del paso 9:
   también el pie y las miniaturas de la galería.
 - **Validación**: typecheck, 316 tests y e2e (28 en verde y 6 omitidos).
 
+### Integración con `main`
+
+Mientras se hacía el rediseño, `main` recibió el viaje completo (30 paradas en
+6 capítulos, hasta el 9 de mayo), una timeline de móvil con fila de capítulos
+y el favicon con la versión 1.0.0. Al integrarlo:
+
+- **Datos**: se quedan los de `main`, con los `focus` de las fotos del paso 6.
+- **Colores de los capítulos nuevos**, en la línea de la paleta Basalto (claros
+  y algo apagados, ≥7:1 sobre la placa): violeta `#B7A3E8` (Glaciares del
+  sureste), musgo `#9DC88D` (Este y norte), coral `#E8907A` (Oeste y
+  Snæfellsnes) y brezo `#DE9CC4` (Reikiavik y despedida). En Positron se
+  oscurecen solos con `darkenForContrast`.
+- **Timeline**: se queda el raíl de Basalto. La fila de capítulos de móvil
+  (`ChapterStrip`) se quita: el raíl de móvil ya enseña solo el capítulo
+  activo y el contiguo, así que no se queda sin ancho con 6 capítulos. En
+  escritorio, los plegados recortan su título con puntos suspensivos.
+- **Página**: el favicon de `main` junto a las fuentes y el título del viaje.
+- **e2e**: la última parada es ahora la vuelta al aeropuerto, sin fotos, que
+  sirve también de prueba de la tarjeta sin foto; la leyenda tiene 6
+  capítulos. Las capturas de referencia y `docs/captura.png` se rehacen con el
+  viaje completo.
+
 ## Notas para el autor
 
 - **Playwright**: el del repo pide `chromium_headless_shell-1234` y en esta

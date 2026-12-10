@@ -437,17 +437,19 @@ test.describe('tarjeta de la parada', () => {
   });
 
   test('en la última parada no hay siguiente, y el botón no pierde el foco', async ({ page }) => {
-    await openTrip(page, '?stop=skogafoss');
+    // La última parada (la vuelta al aeropuerto) no tiene fotos: la tarjeta
+    // también tiene que verse bien sin ellas.
+    await openTrip(page, '?stop=blue-lagoon');
     const next = page.getByRole('button', { name: /Siguiente/ });
     await next.click();
-    await expect(page).toHaveURL(/\?stop=solheimajokull$/);
+    await expect(page).toHaveURL(/\?stop=keflavik-regreso$/);
     await expect(next).toBeDisabled();
     await expect(next).toContainText('Fin del viaje');
     await expect(next).toBeFocused();
 
     // Desactivado, pero con `aria-disabled`: pulsarlo no hace nada.
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\?stop=solheimajokull$/);
+    await expect(page).toHaveURL(/\?stop=keflavik-regreso$/);
     await expect(next).toBeFocused();
   });
 });
@@ -934,10 +936,10 @@ test.describe('vista general', () => {
     if (desktop) {
       // La ficha sustituye a la tarjeta entera, navegación incluida.
       await expect(leyenda).toBeVisible();
-      await expect(leyenda.getByRole('listitem')).toHaveCount(2);
+      await expect(leyenda.getByRole('listitem')).toHaveCount(6);
       await expect(leyenda).toContainText('Círculo Dorado');
       await expect(leyenda).toContainText('29 abr – 1 may · 6');
-      await expect(leyenda).toContainText('1 may · 3');
+      await expect(leyenda).toContainText('1–2 may · 7');
       await expect(siguiente).toHaveCount(0);
       await expectOverviewLayout(page);
     } else {
