@@ -1,4 +1,5 @@
-import type { Chapter, Trip } from '@/lib/schema';
+import { formatShortDay } from '@/lib/dates';
+import type { Chapter, Stop, Trip } from '@/lib/schema';
 
 /** Un capítulo y el tramo de `trip.stops` que ocupa. */
 export interface ChapterSegment {
@@ -70,4 +71,61 @@ export function scrollLeftFor(
   if (scrollLeft > rightmost) return Math.max(rightmost, 0);
   if (scrollLeft < leftmost) return Math.max(leftmost, 0);
   return null;
+}
+
+/** Etiqueta de día sobre la pista: va en el arranque de la franja de su parada. */
+export interface DayMark {
+  /** Índice de la parada dentro del capítulo abierto. */
+  localIndex: number;
+  label: string;
+}
+
+/**
+ * Una etiqueta por día, en la primera parada de cada `dateStart` distinto. Si
+ * una caería a menos de `minGapSlots` franjas de la anterior que se muestra, se
+ * omite: con la escala uniforme por índice (§2.8) dos días seguidos de una sola
+ * parada pisarían sus etiquetas.
+ */
+export function dayMarks(
+  stops: readonly Pick<Stop, 'dateStart'>[],
+  minGapSlots: number,
+): DayMark[] {
+  const marks: DayMark[] = [];
+  let previousDate: string | undefined;
+
+  for (const [localIndex, stop] of stops.entries()) {
+    if (stop.dateStart === previousDate) continue;
+    previousDate = stop.dateStart;
+
+    const last = marks.at(-1);
+    if (last !== undefined && localIndex - last.localIndex < minGapSlots) continue;
+    marks.push({ localIndex, label: formatShortDay(stop.dateStart) });
+  }
+
+  return marks;
+}
+
+/**
+ * Cómo se alinea el nombre de la parada actual bajo su marca: centrado salvo en
+ * los extremos, donde se abre hacia dentro para no salirse de la pista.
+ */
+export function labelAlign(localIndex: number, count: number): 'start' | 'center' | 'end' {
+  if (count <= 1) return 'center';
+  if (localIndex <= 0) return 'start';
+  if (localIndex >= count - 1) return 'end';
+  return 'center';
+}
+
+/**
+ * Ancho que le queda al nombre de la parada actual dentro de la pista, de 0 a
+ * 1, según cómo lo alinea `labelAlign`: hacia la derecha desde la marca, hacia
+ * la izquierda, o repartido a los dos lados. Por encima de eso se recorta, en
+ * vez de salirse y alargar el scroll de la pista.
+ */
+export function labelRoom(localIndex: number, count: number): number {
+  const center = stopCenterRatio(localIndex, count);
+  const align = labelAlign(localIndex, count);
+  if (align === 'start') return 1 - center;
+  if (align === 'end') return center;
+  return 2 * Math.min(center, 1 - center);
 }

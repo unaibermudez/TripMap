@@ -1,10 +1,9 @@
-import { useEffect, useMemo } from 'react';
-import { ChapterStrip } from '@/components/ChapterStrip';
+import { useMemo } from 'react';
 import { ChapterTrack } from '@/components/ChapterTrack';
 import { CollapsedChapter } from '@/components/CollapsedChapter';
 import { selectCurrentChapter } from '@/lib/store';
 import { chapterSegments } from '@/lib/timeline';
-import { tripStore, useTripStore } from '@/lib/tripStore';
+import { useTripStore } from '@/lib/tripStore';
 
 /**
  * Un solo capítulo abierto, el de la parada activa, con sus paradas; los demás
@@ -18,41 +17,26 @@ export function Timeline() {
   const segments = useMemo(() => chapterSegments(trip), [trip]);
   const activeIndex = segments.findIndex((segment) => segment.chapter.id === currentChapter.id);
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
-
-      if (event.key === 'ArrowRight') tripStore.getState().next();
-      else if (event.key === 'ArrowLeft') tripStore.getState().prev();
-      else return;
-
-      // Si no, además de navegar se desplazaría la pista o la página entera.
-      event.preventDefault();
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
-
   return (
     <section
       aria-label="Línea de tiempo del viaje"
-      className="flex shrink-0 flex-col border-t border-neutral-200 bg-white md:min-h-[8.75rem]"
+      // En móvil va dentro de la hoja, que ya pone el fondo; en escritorio es
+      // una placa abajo, de margen a margen hasta la tarjeta (en la vista
+      // general, hasta el margen derecho).
+      className="flex h-[var(--m-rail-h)] shrink-0 overflow-hidden border-b border-hairline md:absolute md:right-[var(--plates-right)] md:bottom-[var(--margin)] md:left-[var(--margin)] md:h-[var(--rail-h)] md:rounded-[3px] md:border md:bg-[rgb(12_18_21/var(--rail-alpha))]"
     >
-      <ChapterStrip segments={segments} activeIndex={activeIndex} />
-      <div className="flex min-w-0 flex-1">
-        {segments.map((segment, index) =>
-          index === activeIndex ? (
-            <ChapterTrack key={segment.chapter.id} segment={segment} />
-          ) : (
-            <CollapsedChapter
-              key={segment.chapter.id}
-              segment={segment}
-              side={index < activeIndex ? 'past' : 'future'}
-            />
-          ),
-        )}
-      </div>
+      {segments.map((segment, index) =>
+        index === activeIndex ? (
+          <ChapterTrack key={segment.chapter.id} segment={segment} />
+        ) : (
+          <CollapsedChapter
+            key={segment.chapter.id}
+            segment={segment}
+            side={index < activeIndex ? 'past' : 'future'}
+            adjacent={Math.abs(index - activeIndex) === 1}
+          />
+        ),
+      )}
     </section>
   );
 }

@@ -7,7 +7,7 @@ export const chapters: TripInput['chapters'] = [
     subtitle: 'De Keflavík a Gullfoss, con noche en el camping',
     dateStart: '2026-04-29',
     dateEnd: '2026-05-01',
-    color: '#0284c7',
+    color: '#E2B35C',
   },
   {
     id: 'costa-sur',
@@ -15,7 +15,7 @@ export const chapters: TripInput['chapters'] = [
     subtitle: 'Cascadas, playas negras y cañones camino de Vík',
     dateStart: '2026-05-01',
     dateEnd: '2026-05-02',
-    color: '#7c3aed',
+    color: '#8EC9D6',
   },
   {
     id: 'sureste',
@@ -23,7 +23,7 @@ export const chapters: TripInput['chapters'] = [
     subtitle: 'De Svínafellsjökull a Höfn y Vestrahorn',
     dateStart: '2026-05-02',
     dateEnd: '2026-05-03',
-    color: '#059669',
+    color: '#B7A3E8',
   },
   {
     id: 'este-norte',
@@ -31,7 +31,7 @@ export const chapters: TripInput['chapters'] = [
     subtitle: 'Cascadas, fumarolas y Akureyri',
     dateStart: '2026-05-03',
     dateEnd: '2026-05-05',
-    color: '#d97706',
+    color: '#9DC88D',
   },
   {
     id: 'oeste',
@@ -39,7 +39,7 @@ export const chapters: TripInput['chapters'] = [
     subtitle: 'De Hvítserkur a Kirkjufell',
     dateStart: '2026-05-05',
     dateEnd: '2026-05-06',
-    color: '#db2777',
+    color: '#E8907A',
   },
   {
     id: 'despedida',
@@ -47,6 +47,6 @@ export const chapters: TripInput['chapters'] = [
     subtitle: 'La capital, la Blue Lagoon y vuelta a casa',
     dateStart: '2026-05-07',
     dateEnd: '2026-05-09',
-    color: '#475569',
+    color: '#DE9CC4',
   },
 ];

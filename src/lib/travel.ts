@@ -14,6 +14,17 @@ export function travelModeLabel(mode: TravelMode): string {
   return MODE_LABELS[mode];
 }
 
+/** "Llegada en coche": la línea de la tarjeta de escritorio. */
+export function arrivalLabel(mode: TravelMode): string {
+  return `Llegada ${travelModeLabel(mode)}`;
+}
+
+/** "En coche": la misma idea, más corta, para la hoja de móvil. */
+export function travelModeHeading(mode: TravelMode): string {
+  const label = travelModeLabel(mode);
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
 /**
  * Leg por el que se llega a la parada `stopIndex`. El leg N va de la parada N a
  * la N+1 (§2.7), así que a una parada se llega por el leg anterior. A la primera

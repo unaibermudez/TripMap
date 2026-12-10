@@ -13,6 +13,12 @@ export const photoSchema = z.object({
   // Obligatorios para reservar espacio y evitar layout shift (§4).
   width: z.number().int().positive(),
   height: z.number().int().positive(),
+  // Qué parte de la foto se ve cuando se recorta (`object-position`), en
+  // porcentaje horizontal y vertical: "50% 62%". Sin él, centrada.
+  focus: z
+    .string()
+    .regex(/^(\d{1,2}|100)% (\d{1,2}|100)%$/, 'debe ser "x% y%", de 0 a 100')
+    .optional(),
 });
 
 export const stopSchema = z
@@ -58,6 +64,7 @@ export const chapterSchema = z
   });
 
 export const tripSchema = z.object({
+  title: z.string().min(1),
   stops: z.array(stopSchema).min(1),
   chapters: z.array(chapterSchema).min(1),
   legs: z.array(legSchema),

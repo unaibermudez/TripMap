@@ -1,8 +1,9 @@
-import type { FeatureCollection, LineString, Point, Position } from 'geojson';
+import type { FeatureCollection, LineString, Point } from 'geojson';
 import {
+  AttributionControl,
+  LngLatBounds,
   MapLibreMap,
   setWorkerUrl,
-  type GeoJSONSource,
   type MapLayerMouseEvent,
 } from 'maplibre-gl';
 // MapLibre busca su worker con `new URL('./maplibre-gl-worker.mjs',
@@ -12,37 +13,61 @@ import {
 // dé su URL, en desarrollo y en producción.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BasemapSwitcher } from '@/components/BasemapSwitcher';
 import { MapControls } from '@/components/MapControls';
 import { basemapById } from '@/lib/basemap';
-import { lineCollection, stopIndexOf, stopsCollection, type StopProperties } from '@/lib/mapData';
-import { legGeometries, partialRouteLine, routeLine, tripBounds } from '@/lib/route';
+import { cameraMove, type Flight, type Framing } from '@/lib/camera';
+import {
+  cameraPadding,
+  focusZoom,
+  growPadding,
+  overviewMargin,
+  overviewMaxZoom,
+  paddingDelta,
+  type Padding,
+  type Size,
+} from '@/lib/layout';
+import {
+  legsCollection,
+  stopIndexOf,
+  stopsCollection,
+  type LegProperties,
+  type StopProperties,
+} from '@/lib/mapData';
+import {
+  filtersFor,
+  SOURCE_LEGS,
+  SOURCE_STOPS,
+  STOP_LAYER_IDS,
+  tripLayers,
+} from '@/lib/mapLayers';
+import { legGeometries, tripBounds } from '@/lib/route';
 import { tripStore, useTripStore } from '@/lib/tripStore';
 
 const FLY_DURATION_MS = 1500;
 
-/** Zoom al volver a la parada activa desde el plano general. */
-const FOCUS_ZOOM = 9;
-const OVERVIEW_PADDING = 48;
+/**
+ * Encuadra el viaje entero con `padding` libre alrededor, sin acercarse más que
+ * `overviewMaxZoom` (un viaje corto no debe quedar más cerca que una parada).
+ * `fitBounds` suma su padding al de la cámara: se le pasa la diferencia.
+ */
+function fitTrip(
+  map: MapLibreMap,
+  bounds: LngLatBounds,
+  padding: Padding,
+  width: number,
+  animate: boolean,
+): void {
+  map.fitBounds(bounds, {
+    padding: paddingDelta(growPadding(padding, overviewMargin(width)), map.getPadding()),
+    maxZoom: overviewMaxZoom(width),
+    ...(animate ? { duration: FLY_DURATION_MS } : { animate: false }),
+  });
+}
 
-const SOURCE_ROUTE = 'trip-route';
-const SOURCE_TRAVELLED = 'trip-route-travelled';
-const SOURCE_STOPS = 'trip-stops';
-const LAYER_STOPS = 'trip-stops-circle';
-const LAYER_STOPS_ACTIVE = 'trip-stops-active';
-
-/** Las dos capas de paradas responden al ratón: la activa tapa a la de debajo. */
-const STOP_LAYERS = [LAYER_STOPS, LAYER_STOPS_ACTIVE];
-
-/** `maplibre-gl` no reexporta el tipo del style-spec, así que se saca de la firma. */
-type Filter = NonNullable<Parameters<MapLibreMap['setFilter']>[1]>;
-
-const activeStopFilter = (index: number): Filter => ['==', ['get', 'index'], index];
-
-interface TripLayers {
-  geometries: Position[][];
-  route: FeatureCollection<LineString>;
+interface TripData {
+  legs: FeatureCollection<LineString, LegProperties>;
   stops: FeatureCollection<Point, StopProperties>;
+  chapterColors: string[];
 }
 
 /**
@@ -51,54 +76,14 @@ interface TripLayers {
  * nada de esto (§3.8). El estado que necesita lo lee del store en el momento,
  * que es el único que puede haber cambiado mientras el style se descargaba.
  */
-function addTripLayers(map: MapLibreMap, { geometries, route, stops }: TripLayers): void {
+function addTripLayers(map: MapLibreMap, { legs, stops, chapterColors }: TripData): void {
   const { currentStopIndex, basemapId } = tripStore.getState();
-  const basemap = basemapById(basemapId);
 
-  map.addSource(SOURCE_ROUTE, { type: 'geojson', data: route });
-  map.addSource(SOURCE_TRAVELLED, {
-    type: 'geojson',
-    data: lineCollection(partialRouteLine(geometries, currentStopIndex)),
-  });
+  map.addSource(SOURCE_LEGS, { type: 'geojson', data: legs });
   map.addSource(SOURCE_STOPS, { type: 'geojson', data: stops });
-
-  map.addLayer({
-    id: 'trip-route-full',
-    type: 'line',
-    source: SOURCE_ROUTE,
-    layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': basemap.routeColor, 'line-width': 2 },
-  });
-  map.addLayer({
-    id: 'trip-route-travelled-line',
-    type: 'line',
-    source: SOURCE_TRAVELLED,
-    layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': basemap.travelledColor, 'line-width': 3 },
-  });
-  map.addLayer({
-    id: LAYER_STOPS,
-    type: 'circle',
-    source: SOURCE_STOPS,
-    paint: {
-      'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 3.5, 9, 6],
-      'circle-color': ['get', 'color'],
-      'circle-stroke-width': 1.5,
-      'circle-stroke-color': '#ffffff',
-    },
-  });
-  map.addLayer({
-    id: LAYER_STOPS_ACTIVE,
-    type: 'circle',
-    source: SOURCE_STOPS,
-    filter: activeStopFilter(currentStopIndex),
-    paint: {
-      'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 7, 9, 10],
-      'circle-color': ['get', 'color'],
-      'circle-stroke-width': 3,
-      'circle-stroke-color': '#ffffff',
-    },
-  });
+  for (const layer of tripLayers(basemapById(basemapId).palette, chapterColors, currentStopIndex)) {
+    map.addLayer(layer);
+  }
 }
 
 setWorkerUrl(workerUrl);
@@ -106,20 +91,36 @@ setWorkerUrl(workerUrl);
 export function MapView() {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
-  // El primer encuadre salta en vez de volar: no hay nada de donde venir.
-  const pendingFirstFrame = useRef(true);
+  // El último encuadre. `null` antes del primero, que salta en vez de volar: no
+  // hay nada de donde venir. Al cambiar de basemap el efecto vuelve a correr y,
+  // con el mismo encuadre, no mueve la cámara ni deshace lo que el usuario haya
+  // desplazado.
+  const framing = useRef<Framing | null>(null);
+  // El vuelo a una parada que está en marcha. Cambiar el padding con `jumpTo` lo
+  // cortaría a medias; en su lugar se retoma hacia el mismo sitio.
+  const flight = useRef<Flight | null>(null);
   const [isStyleReady, setStyleReady] = useState(false);
+  // Tamaño del contenedor del mapa: decide si la interfaz es la de móvil y
+  // cuánto tapan las placas (`cameraPadding`).
+  const [size, setSize] = useState<Size | null>(null);
 
   const trip = useTripStore((state) => state.trip);
   const currentStopIndex = useTripStore((state) => state.currentStopIndex);
   const basemapId = useTripStore((state) => state.basemapId);
+  const isOverview = useTripStore((state) => state.isOverview);
+  const isPanelOpen = useTripStore((state) => state.isPanelOpen);
   // El style que tiene puesto el mapa. El constructor ya pone el primero, así
   // que la comparación evita un `setStyle` de más al montar.
   const appliedBasemapId = useRef(basemapId);
 
   const geometries = useMemo(() => legGeometries(trip), [trip]);
   const stops = useMemo(() => stopsCollection(trip), [trip]);
-  const route = useMemo(() => lineCollection(routeLine(geometries)), [geometries]);
+  const legs = useMemo(() => legsCollection(trip, geometries), [trip, geometries]);
+  const chapterColors = useMemo(() => trip.chapters.map((chapter) => chapter.color), [trip]);
+  const bounds = useMemo(() => {
+    const [west, south, east, north] = tripBounds(trip, geometries);
+    return new LngLatBounds([west, south], [east, north]);
+  }, [trip, geometries]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -131,13 +132,25 @@ export function MapView() {
       style: basemapById(tripStore.getState().basemapId).style,
       center: first?.coords ?? [0, 0],
       zoom: 4.5,
-      attributionControl: { compact: false },
+      // Abajo a la izquierda, sobre el raíl o la hoja: lo coloca el CSS con las
+      // variables del armazón (global.css).
+      attributionControl: false,
       // Las flechas navegan por paradas (§3). El canvas las atiende antes que
       // nadie en cuanto tiene el foco, así que aquí se desactivan.
       keyboard: false,
     });
+    map.addControl(new AttributionControl({ compact: false }), 'bottom-left');
     mapRef.current = map;
-    pendingFirstFrame.current = true;
+    framing.current = null;
+
+    const measure = () => setSize({ width: container.clientWidth, height: container.clientHeight });
+    measure();
+    map.on('resize', measure);
+    // `flyTo` para el movimiento anterior antes de empezar, y eso también
+    // dispara `moveend`: el destino se apunta después de llamarlo.
+    map.on('moveend', () => {
+      flight.current = null;
+    });
 
     const onStopClick = (event: MapLayerMouseEvent) => {
       const index = stopIndexOf(event.features?.[0]?.properties);
@@ -152,13 +165,14 @@ export function MapView() {
 
     // Los listeners por capa se registran una sola vez, aunque sus capas todavía
     // no existan: van por id, así que sobreviven al cambio de style.
-    map.on('click', STOP_LAYERS, onStopClick);
-    map.on('mouseenter', STOP_LAYERS, onStopEnter);
-    map.on('mouseleave', STOP_LAYERS, onStopLeave);
+    const stopLayers = [...STOP_LAYER_IDS];
+    map.on('click', stopLayers, onStopClick);
+    map.on('mouseenter', stopLayers, onStopEnter);
+    map.on('mouseleave', stopLayers, onStopLeave);
 
     // `style.load` salta con el primer style y con cada uno que venga después.
     map.on('style.load', () => {
-      addTripLayers(map, { geometries, route, stops });
+      addTripLayers(map, { legs, stops, chapterColors });
       setStyleReady(true);
     });
 
@@ -168,7 +182,7 @@ export function MapView() {
       // `remove` se lleva por delante los listeners y el contexto WebGL.
       map.remove();
     };
-  }, [trip, geometries, stops, route]);
+  }, [trip, legs, stops, chapterColors]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -186,50 +200,89 @@ export function MapView() {
     const map = mapRef.current;
     if (map === null || !isStyleReady) return;
 
-    map.setFilter(LAYER_STOPS_ACTIVE, activeStopFilter(currentStopIndex));
-
-    const travelled = map.getSource<GeoJSONSource>(SOURCE_TRAVELLED);
-    if (travelled !== undefined) {
-      void travelled.setData(lineCollection(partialRouteLine(geometries, currentStopIndex)));
+    // Cambiar de parada solo mueve los filtros: los datos no se tocan. MapLibre
+    // vuelve a teselar la source GeoJSON con cada filtro, de sobra rápido para
+    // cientos de paradas.
+    for (const [layerId, filter] of Object.entries(filtersFor(currentStopIndex))) {
+      map.setFilter(layerId, filter);
     }
+  }, [isStyleReady, currentStopIndex]);
 
-    const stop = trip.stops[currentStopIndex];
-    if (stop === undefined) return;
-
-    // Mientras se arrastra el cursor de la timeline el vuelo no daría tiempo a
-    // terminar antes del siguiente cambio (§3.3).
-    if (pendingFirstFrame.current || tripStore.getState().isScrubbing) {
-      pendingFirstFrame.current = false;
-      map.jumpTo({ center: stop.coords });
-      return;
-    }
-
-    map.flyTo({ center: stop.coords, duration: FLY_DURATION_MS });
-  }, [isStyleReady, currentStopIndex, geometries, trip]);
-
-  const focusCurrentStop = () => {
+  // La cámara sigue al store: la parada activa, la vista general y lo que tapan
+  // las placas en cada momento.
+  useEffect(() => {
     const map = mapRef.current;
     const stop = trip.stops[currentStopIndex];
-    if (map === null || stop === undefined) return;
-    map.flyTo({ center: stop.coords, zoom: FOCUS_ZOOM, duration: FLY_DURATION_MS });
+    if (map === null || !isStyleReady || size === null || stop === undefined) return;
+
+    const padding = cameraPadding(size, { isOverview, isPanelOpen });
+    const next = { stopIndex: currentStopIndex, isOverview, padding };
+    const move = cameraMove({
+      previous: framing.current,
+      next,
+      stopCoords: stop.coords,
+      focusZoom: focusZoom(size.width),
+      isScrubbing: tripStore.getState().isScrubbing,
+      isMoving: map.isMoving(),
+      flight: flight.current,
+      zoom: map.getZoom(),
+    });
+    framing.current = next;
+
+    switch (move.type) {
+      case 'none':
+        return;
+      case 'fit':
+        fitTrip(map, bounds, padding, size.width, move.animate);
+        return;
+      case 'fly':
+        flyToStop(map, { center: move.center, zoom: move.zoom }, padding);
+        return;
+      case 'jump':
+        map.jumpTo({ center: move.center, zoom: move.zoom, padding });
+        return;
+      case 'repad':
+        map.jumpTo({ padding });
+        return;
+    }
+  }, [isStyleReady, size, currentStopIndex, isOverview, isPanelOpen, trip, bounds]);
+
+  const flyToStop = (map: MapLibreMap, target: Flight, padding?: Padding) => {
+    map.flyTo({ ...target, ...(padding === undefined ? {} : { padding }), duration: FLY_DURATION_MS });
+    flight.current = target;
+  };
+
+  // «Parada actual» saca de la vista general; si ya se está en la parada, vuelve
+  // a ella por si el usuario ha desplazado el mapa. «Todo el viaje», igual al
+  // revés. El cambio de estado lo atiende el efecto de la cámara.
+  const focusCurrentStop = () => {
+    const state = tripStore.getState();
+    if (state.isOverview) {
+      state.exitOverview();
+      return;
+    }
+    const map = mapRef.current;
+    const stop = trip.stops[state.currentStopIndex];
+    if (map === null || stop === undefined || size === null) return;
+    flyToStop(map, { center: stop.coords, zoom: focusZoom(size.width) });
   };
 
   const showOverview = () => {
-    const [west, south, east, north] = tripBounds(trip, geometries);
-    mapRef.current?.fitBounds(
-      [
-        [west, south],
-        [east, north],
-      ],
-      { padding: OVERVIEW_PADDING, duration: FLY_DURATION_MS },
-    );
+    const state = tripStore.getState();
+    if (!state.isOverview) {
+      state.showOverview();
+      return;
+    }
+    const map = mapRef.current;
+    if (map === null || size === null) return;
+    const padding = cameraPadding(size, { isOverview: true, isPanelOpen: state.isPanelOpen });
+    fitTrip(map, bounds, padding, size.width, true);
   };
 
   return (
-    <div className="relative h-full w-full">
+    <div className="absolute inset-0">
       <div ref={containerRef} className="h-full w-full" />
       <MapControls onFocusStop={focusCurrentStop} onShowOverview={showOverview} />
-      <BasemapSwitcher />
     </div>
   );
 }

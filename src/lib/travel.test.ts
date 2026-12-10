@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { loadTrip } from '@/lib/loader';
 import type { Trip } from '@/lib/schema';
-import { arrivalLeg, travelModeLabel } from '@/lib/travel';
+import { arrivalLabel, arrivalLeg, travelModeHeading, travelModeLabel } from '@/lib/travel';
 
 /** Tres paradas y dos legs: a →bus→ b →plane→ c. */
 function makeTrip(): Trip {
   return loadTrip({
+    title: 'Prueba',
     chapters: [
       { id: 'norte', title: 'Norte', dateStart: '2023-01-01', dateEnd: '2023-01-31', color: '#c2410c' },
     ],
@@ -49,5 +50,20 @@ describe('travelModeLabel', () => {
     expect(travelModeLabel('boat')).toBe('en barco');
     expect(travelModeLabel('plane')).toBe('en avión');
     expect(travelModeLabel('foot')).toBe('a pie');
+  });
+});
+
+describe('arrivalLabel', () => {
+  it('antepone «Llegada» al modo', () => {
+    expect(arrivalLabel('car')).toBe('Llegada en coche');
+    expect(arrivalLabel('foot')).toBe('Llegada a pie');
+  });
+});
+
+describe('travelModeHeading', () => {
+  it('es el modo con mayúscula inicial', () => {
+    expect(travelModeHeading('car')).toBe('En coche');
+    expect(travelModeHeading('plane')).toBe('En avión');
+    expect(travelModeHeading('foot')).toBe('A pie');
   });
 });

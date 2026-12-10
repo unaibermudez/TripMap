@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { loadTrip } from '@/lib/loader';
-import { lineCollection, stopIndexOf, stopsCollection } from '@/lib/mapData';
-import { partialRouteLine, legGeometries, routeLine } from '@/lib/route';
+import { legsCollection, stopIndexOf, stopsCollection } from '@/lib/mapData';
+import { legGeometries } from '@/lib/route';
 import type { Trip } from '@/lib/schema';
 
 /** Cuatro paradas en dos capítulos: "norte" es a y b, "sur" es c y d. */
 function makeTrip(): Trip {
   return loadTrip({
+    title: 'Prueba',
     chapters: [
       { id: 'norte', title: 'Norte', dateStart: '2023-01-01', dateEnd: '2023-01-31', color: '#c2410c' },
       { id: 'sur', title: 'Sur', dateStart: '2023-02-01', dateEnd: '2023-02-28', color: '#0f766e' },
@@ -61,21 +62,56 @@ describe('stopsCollection', () => {
   });
 });
 
-describe('lineCollection', () => {
-  it('envuelve la ruta en una colección de un solo feature', () => {
+describe('legsCollection', () => {
+  it('da una línea por leg, en orden', () => {
     const trip = makeTrip();
-    const line = routeLine(legGeometries(trip));
-    const collection = lineCollection(line);
+    const { features } = legsCollection(trip, legGeometries(trip));
 
-    expect(collection.features).toHaveLength(1);
-    expect(collection.features[0]).toBe(line);
+    expect(features).toHaveLength(trip.legs.length);
+    expect(features.map((feature) => feature.properties.index)).toEqual([0, 1, 2]);
   });
 
-  it('sin ruta devuelve una colección vacía', () => {
-    // Es el caso de la parada 0: todavía no se ha recorrido nada.
-    const collection = lineCollection(partialRouteLine(legGeometries(makeTrip()), 0));
+  it('cada línea es la geometría de su leg', () => {
+    const trip = makeTrip();
+    const geometries = legGeometries(trip);
+    const { features } = legsCollection(trip, geometries);
 
-    expect(collection).toEqual({ type: 'FeatureCollection', features: [] });
+    expect(features.map((feature) => feature.geometry.coordinates)).toEqual(geometries);
+  });
+
+  it('pinta cada leg con el capítulo de la parada de llegada', () => {
+    const trip = makeTrip();
+    const { features } = legsCollection(trip, legGeometries(trip));
+
+    // b→c cruza la frontera entre capítulos y ya lleva el color de "sur".
+    expect(features.map((feature) => feature.properties.color)).toEqual([
+      '#c2410c',
+      '#0f766e',
+      '#0f766e',
+    ]);
+  });
+
+  it('la ruta hasta la parada N son los N primeros legs y acaba en ella (§2.6)', () => {
+    const trip = makeTrip();
+    const { features } = legsCollection(trip, legGeometries(trip));
+
+    for (const [index, stop] of trip.stops.entries()) {
+      const travelled = features.filter((feature) => feature.properties.index < index);
+      expect(travelled).toEqual(features.slice(0, index));
+      if (index === 0) continue;
+      expect(travelled.at(-1)?.geometry.coordinates.at(-1)).toEqual(stop.coords);
+    }
+  });
+
+  it('los legs encadenan: cada uno empieza donde acaba el anterior', () => {
+    const trip = makeTrip();
+    const { features } = legsCollection(trip, legGeometries(trip));
+
+    for (const [index, feature] of features.entries()) {
+      if (index === 0) continue;
+      const previous = features[index - 1];
+      expect(feature.geometry.coordinates.at(0)).toEqual(previous?.geometry.coordinates.at(-1));
+    }
   });
 });
 

@@ -6,6 +6,7 @@ import { trip as fixture } from '@/data';
 /** Tres paradas en dos capítulos: el mínimo para probar todas las reglas. */
 function makeTrip(): TripInput {
   return {
+    title: 'Prueba',
     chapters: [
       {
         id: 'norte',
@@ -119,6 +120,28 @@ describe('loadTrip', () => {
       expect(() => loadTrip(withPatchedStop(0, { photos }))).toThrow(/height/);
     });
 
+    it('acepta el encuadre de una foto y lo deja opcional', () => {
+      const photos = [
+        { src: '/photos/x.svg', width: 900, height: 1600, focus: '50% 62%' },
+        { src: '/photos/y.svg', width: 1600, height: 900 },
+      ];
+      const trip = loadTrip(withPatchedStop(0, { photos }));
+      expect(trip.stops[0]?.photos.map((photo) => photo.focus)).toEqual(['50% 62%', undefined]);
+    });
+
+    it('acepta los extremos del encuadre', () => {
+      const photos = [{ src: '/photos/x.svg', width: 900, height: 1600, focus: '0% 100%' }];
+      expect(() => loadTrip(withPatchedStop(0, { photos }))).not.toThrow();
+    });
+
+    it.each(['center', '50%', '50% 62', '50%  62%', '150% 20%', '-5% 20%', '50.5% 20%'])(
+      'rechaza un encuadre que no sea "x% y%" de 0 a 100: %s',
+      (focus) => {
+        const photos = [{ src: '/photos/x.svg', width: 900, height: 1600, focus }];
+        expect(() => loadTrip(withPatchedStop(0, { photos }))).toThrow(/focus/);
+      },
+    );
+
     it('rechaza un mode de transporte desconocido', () => {
       const trip = makeTrip();
       const raw = { ...trip, legs: [{ ...trip.legs[0], mode: 'teletransporte' }, trip.legs[1]] };
@@ -146,6 +169,13 @@ describe('loadTrip', () => {
 
     it('rechaza un viaje sin paradas', () => {
       expect(() => loadTrip({ ...makeTrip(), stops: [], legs: [] })).toThrow(/stops/);
+    });
+
+    it('rechaza un viaje sin título o con el título vacío', () => {
+      const untitled: Partial<TripInput> = makeTrip();
+      delete untitled.title;
+      expect(() => loadTrip(untitled)).toThrow(/title/);
+      expect(() => loadTrip({ ...makeTrip(), title: '' })).toThrow(/title/);
     });
   });
 

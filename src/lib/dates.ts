@@ -1,3 +1,5 @@
+import type { Stop } from '@/lib/schema';
+
 const MONTHS = [
   'ene',
   'feb',
@@ -67,4 +69,38 @@ export function formatDateRange(start: string, end?: string): string {
   if (from.year !== to.year) return `${fullDate(from)} – ${fullDate(to)}`;
   if (from.month !== to.month) return `${dayAndMonth(from)} – ${fullDate(to)}`;
   return `${from.day}–${to.day} ${monthName(to.month)} ${to.year}`;
+}
+
+/**
+ * Como `formatDateRange`, pero sin año cuando los dos extremos caen en el
+ * mismo: "29 abr – 1 may", "10–14 ene", "1 may".
+ */
+export function formatShortRange(start: string, end?: string): string {
+  const from = parseIsoDate(start);
+  if (end === undefined || end === start) return dayAndMonth(from);
+
+  const to = parseIsoDate(end);
+  if (from.year !== to.year) return `${fullDate(from)} – ${fullDate(to)}`;
+  if (from.month !== to.month) return `${dayAndMonth(from)} – ${dayAndMonth(to)}`;
+  return `${from.day}–${to.day} ${monthName(to.month)}`;
+}
+
+/**
+ * Del primer día al último del viaje. Se buscan los extremos en vez de mirar
+ * la primera y la última parada porque el orden del fichero no es el de las
+ * fechas. Las ISO YYYY-MM-DD se comparan bien como texto.
+ */
+export function tripDateRange(
+  trip: { stops: readonly Pick<Stop, 'dateStart' | 'dateEnd'>[] },
+  format: (start: string, end: string) => string = formatDateRange,
+): string {
+  let first: string | undefined;
+  let last: string | undefined;
+  for (const stop of trip.stops) {
+    const stopEnd = stop.dateEnd ?? stop.dateStart;
+    if (first === undefined || stop.dateStart < first) first = stop.dateStart;
+    if (last === undefined || stopEnd > last) last = stopEnd;
+  }
+  if (first === undefined || last === undefined) throw new Error('El viaje no tiene paradas.');
+  return format(first, last);
 }
