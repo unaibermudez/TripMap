@@ -195,7 +195,9 @@ export const SOURCE_MINIMAP = 'minimap-stop';
 /**
  * Zoom del minimapa de la galería. En Galeria, a 240×150, la punta norte de
  * Þingvallavatn queda unos 20 px por debajo de Þingvellir, a unos 3 km: unos
- * 170 m por píxel, unos 40 km de ancho.
+ * 170 m por píxel, unos 40 km de ancho. Con 8,2 la escala se parece más,
+ * pero la capa de referencia del satélite pone «Bláskógabyggð» encima del
+ * punto.
  * Fijo: el minimapa sitúa la parada, no la encuadra con sus vecinas.
  */
 export const MINIMAP_ZOOM = 8.6;

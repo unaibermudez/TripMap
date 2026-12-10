@@ -483,11 +483,12 @@ test.describe('galería a pantalla completa', () => {
 
     await fullscreen.click();
     await expect(gallery).toBeVisible();
-    // Detrás del velo solo queda el mapa, como en el diseño: sin placas, pero
-    // con su atribución.
+    // Detrás del velo solo queda el mapa, como en el diseño: sin placas. Su
+    // atribución la lleva el minimapa (escritorio) o no hace falta (móvil:
+    // velo opaco).
     await expect(page.locator('canvas.maplibregl-canvas:not(dialog *)')).toBeVisible();
     await expect(tripTitle).toBeHidden();
-    await expect(attribution).toBeVisible();
+    await expect(attribution).toBeHidden();
     await expect(gallery.getByRole('heading', { level: 1, name: 'Þingvellir' })).toBeVisible();
     await expect(gallery.getByText('Círculo Dorado', { exact: true })).toBeVisible();
     await expect(counter(1)).toBeVisible();
@@ -652,6 +653,21 @@ test.describe('galería a pantalla completa', () => {
         await expect(minimap).toHaveCount(0);
         expect(await canvases()).toBe(1);
       }
+      await page.keyboard.press('Escape');
+      await expect(gallery).toBeHidden();
+      expect(await canvases()).toBe(1);
+    }
+
+    // Con Positron, el minimapa lleva su fondo y su atribución, la de OSM y CARTO.
+    if (desktop) {
+      await chooseBasemap(page, desktop, 'Mapa');
+      await expect(page.getByRole('link', { name: /CARTO/i })).toBeVisible({ timeout: 30_000 });
+      await fullscreen.click();
+      await expect(minimap).toBeVisible();
+      await expect(gallery.getByRole('link', { name: /CARTO/i })).toBeVisible({ timeout: 30_000 });
+      await expect(gallery.getByRole('link', { name: /OpenStreetMap/i })).toBeVisible();
+      await expect(gallery.getByRole('link', { name: /Esri/i })).toHaveCount(0);
+      await page.waitForLoadState('networkidle');
       await page.keyboard.press('Escape');
       await expect(gallery).toBeHidden();
       expect(await canvases()).toBe(1);

@@ -441,11 +441,12 @@ Decisiones del autor:
   miniatura activa.
 - **Solo el mapa detrás del velo**: con la galería abierta la raíz de la isla
   lleva `data-gallery-open` (del store) y `global.css` oculta con
-  `visibility: hidden` todo menos el canvas del mapa, su atribución y el
-  diálogo: título, barra, tarjeta, raíl y leyenda, como en el diseño. No se
+  `visibility: hidden` todo menos el canvas del mapa y el diálogo: título,
+  barra, tarjeta, raíl, leyenda y atribución, como en el diseño. No se
   desmontan, así que el foco puede volver a la tarjeta al cerrar. La
-  atribución del basemap se queda a la vista (bajo el velo), porque el mapa
-  sigue viéndose; es la regla de CLAUDE.md.
+  atribución del mapa grande se oculta porque, a la vista, quedaba debajo de
+  las miniaturas: en escritorio la lleva el minimapa (paso 8), del mismo
+  basemap, y en móvil el velo es opaco y el mapa no se ve.
 - **Minimapa**: no hay elemento vacío; queda el hueco. El pie y la tira se paran
   a 288 px del borde derecho (240 del minimapa y dos márgenes), así que el paso
   8 solo tiene que poner `GalleryMinimap` abajo a la derecha, a 24 px.
@@ -486,7 +487,7 @@ Decisiones del autor:
     desde la foto de la hoja desplegada (móvil); diálogo visible con su `h1`,
     capítulo, «Foto 1 de 6» con `aria-live`, figura con su pie y fecha, foco en
     «Volver al mapa» y seis miniaturas; detrás, el canvas del mapa visible y el
-    título oculto y la atribución a la vista; ArrowRight lleva a «Foto 2 de 6» con
+    título y la atribución del mapa grande ocultos; ArrowRight lleva a «Foto 2 de 6» con
     `aria-current` en la segunda; «Foto siguiente» (escritorio) o la tercera
     miniatura (móvil, donde no hay flechas laterales) llevan a la 3; nada se
     sale de la ventana; los extremos no dan la vuelta y, en escritorio,
@@ -513,35 +514,67 @@ Decisiones del autor:
   hueco de 2 px al filo de las inactivas en la tarjeta no se aplicó: en Main
   lo tienen.
 
-### Paso 8 (a medias, sin validar)
+### Paso 8
 
-- **Hecho**: `src/components/GalleryMinimap.tsx`, un segundo MapLibre no
-  interactivo dentro de la galería, solo en la disposición `gallery-wide`
-  (`isGalleryWide` en `src/lib/layout.ts`), con atribución propia, nombre
-  accesible «Ubicación de <parada> en el mapa» y `map.remove()` al desmontar.
-  En `src/lib/mapLayers.ts`, `SOURCE_MINIMAP`, `MINIMAP_ZOOM` (9,3) y
-  `minimapLayers(palette, color)`: halo de radio 13 y punto de radio 6, como en
-  Galeria. Typecheck y 302 tests en verde.
-- **Sin comprobar**: no se ha pasado el e2e ni la validación visual ni la
-  técnica.
+- **Minimapa** (`GalleryMinimap.tsx`, nuevo): un segundo MapLibre, sin
+  interacción (`interactive: false`, `keyboard: false`), abajo a la derecha de
+  la galería, a 24 px, como en Galeria: un `figure` de 240 px con el mapa de
+  240×150 (filo blanco al 12 %, radio 2) y, 8 px debajo, el nombre de la
+  parada y sus coordenadas (`formatCoords`) en mono de 11 px. Usa el style del
+  basemap activo, centrado en la parada a `MINIMAP_ZOOM` (8,6), con una sola
+  source GeoJSON (el punto de la parada) y dos capas circle: halo de radio 13
+  y punto de radio 6 en el color del capítulo (`palette.chapterColor`, que en
+  Positron lo oscurece) con el borde de la paleta. Nunca marcadores de DOM.
+- **Se crea al abrir y se quita al cerrar**: vive dentro del contenido de la
+  galería, que solo existe con ella abierta; al desmontarse hace
+  `map.remove()`, que suelta el contexto WebGL. Se crea en el siguiente frame
+  (como `revealThumb`): el efecto del hijo corre antes que el `showModal()` del
+  padre y un mapa creado a 0×0 se quedaba, al crecer, con la parada en una
+  esquina (comprobado en la captura).
+- **Solo en escritorio, sin WebGL en móvil**: ocultarlo con CSS no evitaría
+  crear el contexto, así que no se monta fuera de `gallery-wide`.
+  `isGalleryWide(ancho, alto)` (en `layout.ts`, la misma condición que la
+  variante de `global.css`) se lee de la ventana con `useSyncExternalStore` y
+  `resize`: si la ventana cambia con la galería abierta, el minimapa aparece o
+  se va.
+- **Atribución**: la del basemap activo, sin `compact` (el texto entero), en la
+  esquina de abajo a la derecha del minimapa, en 9 px sobre placa al 78 %
+  (`.gallery-minimap` en `global.css`; la de abajo a la izquierda es del mapa
+  grande). En satélite ocupa dos líneas al pie del mapa; el punto queda libre.
+  Es la desviación del diseño, que no la tiene.
+- **Nombre accesible**: el canvas, que MapLibre marca como región, se llama
+  «Ubicación de <parada> en el mapa» (`minimapLabel`, con la opción `locale`).
+- **Zoom**: medido en `Galeria.png`, la punta norte de Þingvallavatn queda unos
+  20 px por debajo del punto (unos 170 m por píxel). Con 8,2 la escala del lago
+  se parece más, pero la capa de referencia del satélite pone «Bláskógabyggð»
+  encima del punto; se queda en 8,6. La foto del diseño es más clara: aquí
+  lleva el velo del satélite (`raster-brightness-max`).
+- **Funciones puras** con tests: `minimapLayers`, `SOURCE_MINIMAP` y
+  `MINIMAP_ZOOM` en `mapLayers.ts`, `isGalleryWide` en `layout.ts` y
+  `minimapLabel` en `panelText.ts`.
+- **e2e**:
+  - En la prueba de la galería, los localizadores que ahora encuentran dos
+    (`canvas.maplibregl-canvas`, `.maplibregl-ctrl-attrib`, `figcaption`) se
+    acotan al mapa grande (`:not(dialog *)`) y a la figura de la foto; en
+    escritorio el minimapa queda dentro de la ventana y no pisa ni el pie ni
+    las miniaturas, y la captura espera a que pinte.
+  - Nueva, `el minimapa se crea al abrir y se quita al cerrar`: cinco veces
+    abrir y cerrar; en escritorio, dos `canvas` abierta (con la atribución de
+    Esri visible dentro del diálogo) y uno al cerrar; en móvil, ninguno de más
+    y sin minimapa. Después, en escritorio y en Positron, el minimapa lleva la
+    atribución de CARTO y OpenStreetMap y ninguna de Esri, y al cerrar vuelve a
+    quedar un canvas.
+  - `ref-galeria` de escritorio, renovada.
+- **Validación**: typecheck y 302 tests en verde; e2e 28 en verde y 6
+  omitidos, sin errores de consola. Dos pasadas completas fallaron solo por la
+  red (`Failed to fetch` de teselas de Esri y `networkidle` agotado en móvil,
+  en pruebas que no abren la galería); repetidas, en verde. Comparada con
+  Galeria, la captura coincide en tamaño, posición, placa, halo, punto y pie
+  del minimapa.
 
 ## Pendiente
 
-1. **Cerrar el paso 8**:
-   - Acotar en el e2e de la galería los localizadores que con el minimapa
-     encuentran dos elementos (`canvas.maplibregl-canvas`,
-     `.maplibregl-ctrl-attrib` y `figcaption`) al mapa principal y a la figura
-     de la foto.
-   - Añadir los asserts del plan: dos canvas con la galería abierta en
-     escritorio, uno al cerrarla, uno tras abrir y cerrar cinco veces (el
-     contexto WebGL se libera: `isContextLost()` tras `remove()`), ninguno de
-     más en móvil, y la atribución del minimapa legible y dentro de la
-     ventana.
-   - Comprobar el zoom contra `Galeria.png` (parece más cerca de 8,5–9 que de
-     9,3) y que el mapa, creado con el diálogo aún cerrado (0×0), se
-     redimensiona bien al abrirse.
-   - Validación técnica y visual, y commit.
-2. **Paso 9, documentación y pasada final**:
+1. **Paso 9, documentación y pasada final**:
    - `docs/SPEC.md`: §1 y §3 (estado nuevo: `isOverview`, `photoIndex`,
      `isGalleryOpen`, `openStory`), §3.4 (encuadres, vista general,
      `cameraPadding`, atribución abajo a la izquierda, halo y etiqueta), §3.5
@@ -554,7 +587,7 @@ Decisiones del autor:
    - `README.md` y una `docs/captura.png` nueva.
    - Revisión final de todo el diff y recorrido manual de las 9 paradas en
      `npm run preview`.
-3. **Notas para el autor**:
+2. **Notas para el autor**:
    - El Playwright del repo pide `chromium_headless_shell-1234` y en esta
      máquina solo está el 1243: hace falta `npx playwright install` para que
      `npm run test:e2e` funcione sin la config temporal.

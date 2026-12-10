@@ -40,12 +40,14 @@ body {
 /* Con la galería abierta, detrás del velo solo se ve el mapa, como en el
    diseño: las placas, inertes de todos modos, se ocultan sin desmontarse (el
    foco vuelve a una de ellas al cerrar). `data-gallery-open` lo pone la raíz de
-   la isla desde el store. La atribución se queda: el mapa sigue a la vista. */
+   la isla desde el store. La atribución del mapa grande también se oculta: en
+   escritorio la lleva el minimapa, del mismo basemap, y en móvil el velo es
+   opaco y el mapa no se ve. A la vista quedaba debajo de las miniaturas. */
 [data-gallery-open] {
   visibility: hidden;
 }
 
-[data-gallery-open] :is(.maplibregl-canvas, .maplibregl-ctrl-attrib, dialog) {
+[data-gallery-open] :is(.maplibregl-canvas, dialog) {
   visibility: visible;
 }
 
