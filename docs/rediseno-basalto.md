@@ -572,24 +572,57 @@ Decisiones del autor:
   Galeria, la captura coincide en tamaño, posición, placa, halo, punto y pie
   del minimapa.
 
-## Pendiente
+### Paso 9
 
-1. **Paso 9, documentación y pasada final**:
-   - `docs/SPEC.md`: §1 y §3 (estado nuevo: `isOverview`, `photoIndex`,
-     `isGalleryOpen`, `openStory`), §3.4 (encuadres, vista general,
-     `cameraPadding`, atribución abajo a la izquierda, halo y etiqueta), §3.5
-     (marcas `aria-hidden`, días, teclado en `App`), §3.6 entera (tarjeta
-     flotante, hoja superpuesta con asa, alturas), §3.7 (capturas `ref-*`,
-     solapes, consola), §3.8 (colores por capítulo y tramo, variante oscura en
-     Positron, punteado, glyphs, velo del satélite), §4 (`Trip.title` y
-     `Photo.focus`), §6 (Fonts API, eje `opsz`), §7 (SLICE 10 «Rediseño
-     Basalto») y §8 (sin transiciones).
-   - `README.md` y una `docs/captura.png` nueva.
-   - Revisión final de todo el diff y recorrido manual de las 9 paradas en
-     `npm run preview`.
-2. **Notas para el autor**:
-   - El Playwright del repo pide `chromium_headless_shell-1234` y en esta
-     máquina solo está el 1243: hace falta `npx playwright install` para que
-     `npm run test:e2e` funcione sin la config temporal.
-   - Fuera del diseño: el `‹` al capítulo anterior en el raíl de móvil, la
-     galería de móvil y la vista general de móvil.
+- **`docs/SPEC.md`** al día con la interfaz Basalto: §1 (mapa a sangre con
+  placas, tarjeta, ficha de la vista general, raíl, hoja y galería); §3 (los
+  campos nuevos del store, `openStory` y sus reglas, y que la URL solo refleja
+  la parada); §3.4 (cámara: zoom de parada por tamaño, vista general con
+  `maxZoom`, `cameraPadding` y por qué, atribución abajo a la izquierda, capas,
+  halo y etiqueta); §3.5 (marcas `aria-hidden`, un único `slider`, días y
+  teclado en `App` con `keyAction`); §3.6 entera (tarjeta flotante y ficha en
+  escritorio, hoja de móvil con asa, alturas, `md:contents` y por qué la
+  atribución sigue a la vista); §3.7 (capturas `ref-*`, solapes, fixture de
+  consola y `pageerror`, fuentes, galería y liberación del WebGL del
+  minimapa); §3.8 (colores por capítulo y tramo, variante de Positron a 3:1,
+  punteado, glyphs, selector y velo del satélite); §3.10 nueva (galería y
+  minimapa); §4 (`Trip.title`, `Photo.focus`); §6 (Fonts API con el proveedor
+  de Google y el eje `opsz`); §7 (SLICE 10 «Rediseño Basalto» con sus
+  criterios); §8 (sin transiciones, solo el vuelo de la cámara). Se quitan las
+  afirmaciones que ya no valen: el panel que no flota, la ruta violeta y
+  ámbar, «Ver más», «Vista general» con zoom 9 y la atribución de Positron como
+  señal de carga en e2e.
+- **`README.md`**: descripción de la interfaz Basalto, `trip.ts` y `focus` en
+  «Añadir contenido», `npm run roads` en la tabla de comandos y enlace a esta
+  bitácora. **`docs/captura.png`** nueva: la `ref-thingvellir` de escritorio
+  (1440×900, satélite, tarjeta con foto y raíl).
+- **`docs/TODO.md`**: no tenía nada que este rediseño cierre; no cambia.
+- **Validación**: typecheck y tests en verde (sin cambios de código).
+
+## Notas para el autor
+
+- **Playwright**: el del repo pide `chromium_headless_shell-1234` y en esta
+  máquina solo está el 1243. Hace falta `npx playwright install` para que
+  `npm run test:e2e` funcione sin la config temporal de los validadores.
+- **e2e y red**: las pruebas tiran de los CDN de Esri y Carto. Alguna pasada
+  falla solo por la red (`Failed to fetch` de una tesela, `networkidle`
+  agotado); repetida, sale en verde.
+- **Partes sin diseño**, decididas aquí: el `‹` al capítulo anterior en el raíl
+  de móvil, la galería de móvil y la vista general de móvil.
+- **Desviaciones que quedan del diseño**:
+  - La atribución del minimapa de la galería, que el diseño no tiene. Es
+    condición de uso del basemap y no se puede quitar.
+  - La vista general encuadra los tramos del viaje, no la isla entera: con las
+    9 paradas de prueba queda más cerca que la de Vista-general. Se igualará
+    sola cuando el viaje cubra la isla.
+  - El velo del satélite se aproxima con `raster-brightness-max` 0,78 en vez de
+    una capa de basalto al 22 %. La capa de referencia de Esri (topónimos y
+    fronteras) se mantiene sin velo y aporta rótulos que el diseño no tiene.
+  - La etiqueta de la parada en el mapa va en Montserrat y no en Schibsted
+    Grotesk: son los glyphs que sirve Carto.
+  - En Positron el color de capítulo se oscurece a 3:1 con `darkenForContrast`;
+    el tono puede no coincidir exacto con el del lienzo.
+- **Sin hacer, a propósito**: darle la vuelta a la etiqueta de la parada cuando
+  cae cerca de la tarjeta. Con el padding de cámara no ha hecho falta.
+- **Pendiente de la pasada final**: revisión del diff completo de la rama y
+  recorrido manual de las 9 paradas en `npm run preview`.

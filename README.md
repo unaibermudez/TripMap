@@ -8,18 +8,27 @@ se resuelve en tiempo de build; no hay backend, ni base de datos, ni usuarios.
 
 🌍 **https://unaibermudez.github.io/TripMap/**
 
-![El mapa sobre satélite con la ruta siguiendo la carretera de circunvalación de Islandia, el panel de la parada y la línea de tiempo](docs/captura.png)
+![El mapa de satélite del suroeste de Islandia con la ruta en el color del capítulo, el título del viaje arriba a la izquierda, la tarjeta de Þingvellir con su foto a la derecha y el raíl de la línea de tiempo abajo](docs/captura.png)
 
 ## Qué hace
 
-- **Mapa** con la ruta completa en gris, la ya recorrida en color y una parada
-  por punto. Se puede ver sobre el mapa sobrio en grises o sobre foto de
-  satélite.
-- **Línea de tiempo** en dos niveles: los capítulos siempre visibles y las
-  paradas del capítulo activo expandidas dentro. Se navega con click, con
-  arrastre o con las flechas del teclado.
-- **Panel** con el título, las fechas, el texto y las fotos de la parada activa.
-  Lateral en escritorio, hoja desplegable en móvil.
+La interfaz es «Basalto»: un tema oscuro con el mapa a pantalla completa y el
+resto flotando encima como placas, títulos en serif y datos en monoespaciada.
+
+- **Mapa** con la ruta ya recorrida en el color de cada capítulo, la que falta
+  punteada y una parada por punto, con la actual resaltada y rotulada. Se puede
+  ver sobre foto de satélite (el de partida) o sobre un mapa sobrio en grises.
+  Una barra encuadra la parada actual o el viaje entero.
+- **Tarjeta de la parada** con la foto, las miniaturas, las fechas, las
+  coordenadas, el texto y los botones de anterior y siguiente. En la vista del
+  viaje entero se cambia por una ficha pequeña y una leyenda de capítulos.
+- **Raíl de la línea de tiempo** con el capítulo activo abierto y el resto
+  plegados a los lados. Se navega con click, con arrastre o con las flechas del
+  teclado.
+- **En móvil**, el raíl y la parada van en una hoja inferior que se despliega
+  tocando o arrastrando su asa.
+- **Galería a pantalla completa** con las fotos de la parada y, en escritorio,
+  un minimapa que la sitúa.
 - **La URL refleja la parada** como `?stop=<id>`, así que cualquier momento del
   viaje se puede enlazar y el botón de atrás funciona.
 
@@ -43,10 +52,11 @@ mismas URLs que GitHub Pages.
 | `npm run test:watch` | Vitest en watch |
 | `npm run test:e2e` | Playwright: layout en escritorio y móvil, con capturas en `e2e/screenshots` |
 | `npm run typecheck` | `astro check` + `tsc --noEmit` |
+| `npm run roads` | Genera la ruta real por carretera de los tramos en coche o bus que aún no la tengan |
 
 ## Añadir contenido
 
-Las tres entidades están en `src/data`, en TypeScript plano:
+Los datos están en `src/data`, en TypeScript plano:
 
 - `stops.ts` — las paradas, **en orden de viaje**. Su posición en el array es el
   orden canónico; las fechas son etiquetas, no ordenan nada.
@@ -54,10 +64,12 @@ Las tres entidades están en `src/data`, en TypeScript plano:
   de las coordenadas y se suaviza con un spline: el array `via` está solo para
   corregir los tramos donde la curva se va por donde no se pasó.
 - `chapters.ts` — los capítulos, con su color.
+- `trip.ts` — el título del viaje, que encabeza la página.
 
 Las fotos van en `public/photos` y se referencian desde la parada con su ruta
 absoluta (`/photos/loquesea.svg`), su pie y sus dimensiones, que son
-obligatorias para reservar el hueco antes de que carguen.
+obligatorias para reservar el hueco antes de que carguen. Con `focus`
+(`"50% 62%"`) se elige qué parte de la foto se ve cuando la tarjeta la recorta.
 
 Al arrancar, el loader valida los datos con Zod y falla con un error que nombra
 lo que está mal: ids repetidos, un capítulo sin paradas, paradas de un mismo
@@ -67,7 +79,9 @@ paradas.
 ## Cómo está hecho
 
 Astro con una única isla de React, TypeScript estricto, MapLibre GL JS, Turf,
-Zustand, Zod, Tailwind, Vitest y Playwright.
+Zustand, Zod, Tailwind, Vitest y Playwright. Las fuentes (Newsreader, Schibsted
+Grotesk e IBM Plex Mono) las descarga Astro en el build y las sirve el propio
+sitio.
 
 Hay **un solo estado central** (Zustand). El mapa, la línea de tiempo y el panel
 leen de él y escriben en él, y nunca se hablan entre ellos: todas las formas de
@@ -75,8 +89,10 @@ navegar acaban cambiando el mismo índice de parada. La lógica pura vive en
 `src/lib` y se prueba sin DOM.
 
 El razonamiento detrás de cada decisión —por qué el spline se calcula por tramo,
-por qué la escala de la línea de tiempo es uniforme, por qué el panel no flota
-sobre el mapa— está en **[docs/SPEC.md](docs/SPEC.md)**.
+por qué la escala de la línea de tiempo es uniforme, cómo se encuadra la cámara
+para que la parada no caiga bajo una placa— está en
+**[docs/SPEC.md](docs/SPEC.md)**. El registro paso a paso del rediseño está en
+[docs/rediseno-basalto.md](docs/rediseno-basalto.md).
 
 ## Despliegue
 
