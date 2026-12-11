@@ -1,0 +1,323 @@
+# TripMap v2: plan de desarrollo
+
+Plan paso a paso de la v2, escrito el 2026-12-11. La v1 (este repo) se queda
+como sitio estático y publicada; la v2 va en un repo nuevo, `TripMap-v2`, y en
+su slice 0.1 este documento pasa allí como `docs/PLAN.md`.
+
+Decidido con el autor el 2026-12-11:
+
+- **Backend:** Spring Boot con PostgreSQL y PostGIS.
+- **Viajes "genéricos":** itinerarios plantilla que escribe el autor sin
+  haberlos hecho, sin fotos propias, y que otras personas pueden duplicar como
+  punto de partida.
+- **Registro:** abierto a cualquiera, con cuotas por cuenta y límite de
+  peticiones.
+- **Despliegue:** Oracle Cloud Always Free, en una VM ARM Ampere A1.
+
+## 1. Objetivo
+
+Convertir TripMap en una aplicación con cuentas, viajes guardados, editor,
+compartición y un catálogo con dos categorías: los viajes hechos por el autor
+y los itinerarios plantilla. **El peso está en el servidor, no en el editor.**
+
+Fuera de alcance: todo lo social (seguidores, comentarios, feed), la edición
+colaborativa en tiempo real, la app móvil, los pagos y un editor con arrastrar
+y soltar. Si algo de esta lista parece necesario, el alcance se está
+desviando.
+
+## 2. Decisiones de arquitectura
+
+Cada una marcada con (ADR) tiene su nota corta en `docs/adr/` del repo nuevo,
+escrita en el slice donde se aplica.
+
+| Decisión | Elección | Motivo |
+|---|---|---|
+| Versión del stack | **Spring Boot 4.x** (la estable más reciente al empezar) y **Java 25 LTS** | La rama 3.5 se quedó sin soporte gratuito el 2026-06-30. Empezar hoy en 3.x es nacer obsoleto |
+| Repositorio (ADR) | Monorepo nuevo `TripMap-v2`: `api/` (Maven), `web/` (Vite), `deploy/` (compose, Caddyfile, cloud-init), `docs/` (plan y ADR) | Un mismo PR cambia el contrato y el cliente; una sola CI y un solo README |
+| Estructura del backend | Monolito modular por funcionalidad: `identity`, `trips`, `sharing`, `catalog`, `media`, `ingest`, `routing`, `geocoding`, `jobs`, `platform`. Un test de Spring Modulith verifica las fronteras | Los microservicios no aportan nada con una persona y una VM; las fronteras verificadas, sí |
+| El itinerario se edita como documento (ADR) | `GET/PUT /api/v1/trips/{id}/itinerary` con `ETag`/`If-Match` sobre `@Version` (412 si la versión es vieja, 428 si falta). Metadatos, fotos y enlaces tienen sus propios endpoints | Las reglas de la v1 dependen del orden de todo el viaje: con un CRUD por parada, insertar una parada toca de 3 a 5 filas y deja estados intermedios inválidos. Con el documento, el servidor valida todo de una vez, como hace hoy `src/lib/loader.ts` |
+| Los tramos son la llegada de cada parada | La parada guarda `arrivalMode` y `arrivalVia`; la primera no tiene. Las paradas van anidadas en su capítulo | Tres reglas del loader (sin tramos duplicados, capítulos contiguos, un tramo por cada par de paradas seguidas) se cumplen por la forma de los datos y dejan de ser errores posibles en el editor |
+| Fechas (ADR) | `trip.start_date` opcional; paradas con `day_start`/`day_end` relativos (día 1, 2...). Fecha real = `start_date + día - 1`; sin fecha se muestra «Día 3». Las fechas del capítulo se derivan de sus paradas | Un solo modelo para viajes hechos y plantillas. Duplicar una plantilla es copiar y elegir la fecha de inicio |
+| Errores | ProblemDetail (RFC 9457) con un JSON Pointer por regla incumplida | El editor pinta cada error en su campo |
+| Autorización | Una única `TripAccessPolicy`: **404** si no puedes leer el viaje (no revela que existe) y **403** si puedes leerlo pero no editarlo. Un test recorre todos los endpoints registrados y falla si alguno no tiene su caso | La autorización en cada endpoint queda comprobada por un test, no por disciplina |
+| Sesión (ADR) | JWT de acceso RS256 de 15 min, emitido por la propia API y validado con el resource server de Spring Security, guardado solo en memoria. Refresh opaco con hash en BD, en cookie `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`, rotado en cada uso y con detección de reutilización. Argon2id para las contraseñas | Estándar, sin proveedor externo, y el Bearer se prueba igual en Swagger que con curl |
+| Frontend (ADR) | **Se deja Astro**: SPA con Vite, React Router y Tailwind, servida por el propio jar de Spring. Spring inyecta las etiquetas OG en `index.html` para `/t/{slug}` y `/s/{token}`. MapLibre va en un chunk aparte, solo en el visor | Todas las páginas dependen de datos o de sesión, así que las islas ya no aportan, y la v1 ya era una sola isla de React que se copia tal cual. Mismo origen: sin CORS y la cookie Strict funciona |
+| Contrato tipado | springdoc genera `api/openapi.json` en `mvn verify` y se versiona; `web/` genera los tipos con `openapi-typescript` y llama con `openapi-fetch`. La CI falla si el fichero no coincide | Una sola fuente de verdad del contrato |
+| Validación en los dos lados | El servidor es la autoridad. Las reglas se describen en fixtures JSON compartidos (`contract-fixtures/`, válidos e inválidos) que pasan en JUnit y en Vitest | El Zod de la v1 sigue en el cliente para los formularios sin que las reglas diverjan |
+| Trabajos en segundo plano (ADR) | Cola en una tabla `job` de Postgres con `FOR UPDATE SKIP LOCKED`, reintentos espaciados y estado `dead`, encolada en la misma transacción que el cambio que la origina | Correos, borrado de cuentas, procesado de fotos, clustering y rutas, sin meter un broker |
+| Fotos | API de S3 (AWS SDK v2) contra **Garage**, un nodo sobre el disco de la VM. Variantes webp generadas en el servidor; lo que se sirve no lleva EXIF, así que el GPS nunca se publica | Garage publica imágenes arm64; MinIO solo se distribuye como código fuente desde octubre de 2025 |
+| Servicios externos | OSRM (rutas) y Nominatim (geocodificación) públicos, siempre a través de la cola: 1 petición por segundo, User-Agent propio y caché permanente. Si fallan, el tramo se dibuja con el spline de la v1 | Respeta sus políticas de uso. Plan B de rutas: OpenRouteService con clave gratuita |
+| Despliegue (ADR) | VM A1 (4 OCPU, 24 GB, Ubuntu 24.04 arm64, región UE) con Docker Compose: Caddy (TLS), la app, PostGIS y Garage. Imágenes construidas en runners `ubuntu-24.04-arm`, publicadas en GHCR y desplegadas por SSH. La VM se reconstruye en menos de una hora con cloud-init | Coste cero y la infraestructura queda escrita en el repo. Reconstruible porque Oracle puede recuperar o cerrar instancias |
+| PostGIS en ARM | Imagen propia multiarquitectura (`FROM postgres` con el paquete `postgis` de apt) en GHCR, usada también por Testcontainers | La imagen oficial `postgis/postgis` sigue publicándose solo para amd64 |
+| Copias | Cada noche, `pg_dump` y los datos de Garage con restic a un almacenamiento **fuera de Oracle**, con aviso si la copia no llega y un ensayo de restauración con script | Si Oracle cierra la cuenta, las copias no pueden estar dentro |
+
+Arquitectura de despliegue, base del diagrama del README:
+
+```
+navegador ──HTTPS──▶ Caddy ──▶ app (Spring Boot: API /api/v1, SPA, OG)
+                                 ├──▶ PostgreSQL + PostGIS
+                                 ├──▶ Garage (S3, fotos)            [M5]
+                                 └──▶ OSRM / Nominatim (cola, 1 req/s)
+restic (cron) ──▶ almacenamiento externo                             [M4]
+```
+
+## 3. Modelo de datos
+
+Parte del modelo Zod de la v1 (`src/lib/schema.ts`) y conserva sus campos:
+`country`, `subtitle`, `color`, `focus`, `width`/`height`, `via` y el id
+legible de la parada, que sigue sirviendo para `?stop=`. Lo nuevo: `kind`,
+`start_date` y los días relativos; el tramo pasa a ser la llegada de la
+parada, y su geometría calculada vive en una tabla aparte.
+
+| Tabla | Campos principales |
+|---|---|
+| `app_user` | id (UUID), email único, password_hash, role (`USER`, `ADMIN`), email_verified_at, disabled_at, created_at |
+| `refresh_token` | id, user_id, token_hash, family_id, expires_at, revoked_at, replaced_by |
+| `trip` | id, owner_id, slug único, title, description, kind (`JOURNEY`, `TEMPLATE`), start_date (nula en plantillas), visibility (`PRIVATE`, `LINK`, `PUBLIC`), featured, cover_photo_id, source_trip_id, version, created_at, updated_at |
+| `chapter` | id, trip_id, position, title, subtitle, color |
+| `stop` | id (UUID creado en el cliente), trip_id, chapter_id, position, slug (para `?stop=`), name, title, country, point `geography(Point,4326)`, day_start, day_end, body (Markdown), arrival_mode, arrival_via |
+| `route_segment` | stop_id (el tramo que llega a esa parada), geometry `geography(LineString)`, distance_m, duration_s, source (`SPLINE`, `ARC`, `OSRM`), input_hash, computed_at |
+| `photo` | id, stop_id, object_key, caption, position, width, height, focus, taken_at, exif_point (privado, solo para M6), bytes |
+| `share_link` | id, trip_id, token_hash, expires_at, revoked_at, created_at |
+| `job` | id, type, payload jsonb, status, attempts, run_after, locked_at, last_error |
+| `user_quota` | user_id, trips, photos, bytes, con límites configurables y control atómico (`UPDATE ... WHERE used + n <= limit`) |
+
+`featured` solo lo marca un administrador. El catálogo cruza `featured` con
+`kind`: los viajes hechos (`JOURNEY`) y los itinerarios (`TEMPLATE`).
+
+## 4. API
+
+Prefijo `/api/v1`; OpenAPI navegable en `/swagger-ui`.
+
+| Grupo | Endpoints | Hito |
+|---|---|---|
+| Público | `GET /public/catalog`, `GET /public/trips/{slug}`, `GET /public/trips/{slug}/geometry` (GeoJSON con ETag), `GET /public/shared/{token}` | M0, M3 |
+| Auth | `POST /auth/register`, `/login`, `/refresh`, `/logout`; después, `/verify-email` y `/password-reset` | M1, M4 |
+| Mis viajes | `GET/POST /trips`, `GET/PATCH/DELETE /trips/{id}`, `GET/PUT /trips/{id}/itinerary`, `POST /trips/{id}/duplicate`, `GET/POST/DELETE /trips/{id}/share-links` | M1, M3 |
+| Geocodificación | `GET /geocode?q=` (proxy de Nominatim con caché) | M2 |
+| Cuenta | `GET /me/export`, `DELETE /me` | M4 |
+| Fotos | `POST /stops/{id}/photos` (multipart en streaming), `PATCH/DELETE /photos/{id}` | M5 |
+| Importación | `POST /trips/{id}/imports`, `GET /imports/{id}`, aceptar o descartar propuestas | M6 |
+
+## 5. Hitos y slices
+
+Una sesión son de 1,5 a 2 horas, unas dos por semana. **Cada hito termina
+desplegado.** El orden se aparta de la primera versión de la spec en cinco
+puntos:
+
+1. **Un M0 nuevo, el esqueleto andante.** En el orden original no había nada
+   visible hasta el tercer hito, unas 20 sesiones después.
+2. Cada hito trae su API, una interfaz mínima y el despliegue, en vez de
+   "toda la API y luego todo el frontend".
+3. El editor va antes que la compartición: crear viajes desde la interfaz es
+   lo que pide la v2.
+4. Duplicar una plantilla pasa de los extras al MVP, porque es la razón de ser
+   de los itinerarios.
+5. Un hito «Apertura» antes de abrir el registro: correo, RGPD,
+   administración y copias. Hasta entonces el registro está cerrado con un
+   flag.
+
+**El MVP público (v2.0.0) llega al cerrar M4**, en unas 34 sesiones. Ahí toca
+el post del blog; M6 da para el post de actualización.
+
+### M0. Esqueleto andante (7 sesiones)
+
+- **0.1** Repo `TripMap-v2`: estructura, `CLAUDE.md`, este plan como
+  `docs/PLAN.md`, Spring Boot con actuator y CI con `mvn verify`.
+- **0.2** Imagen PostGIS multiarquitectura en GHCR; Testcontainers con
+  `@ServiceConnection`; primer changelog de Liquibase con el modelo del viaje.
+- **0.3** Islandia: un script convierte `src/data` de la v1 (validado con su
+  loader) en un documento del itinerario, y las rutas de OSRM en LINESTRING;
+  carga idempotente; `GET /public/trips/{slug}` y `/geometry`.
+- **0.4** `web/`: Vite con React Router y Tailwind; copiar los componentes y
+  `src/lib` de la v1 con sus tests. Store por viaje en un contexto (sustituye
+  al singleton de `src/lib/tripStore.ts`), geometrías por parámetro en
+  `route.ts`, `withBase` acepta URLs absolutas y las fechas pasan a día
+  relativo.
+- **0.5** El visor lee la API con los tipos generados; Spring sirve la SPA y
+  las OG; el e2e de Playwright pasa con la API simulada.
+- **0.6** Infraestructura: VM, cloud-init, lista de seguridad de OCI e
+  iptables, dominio, Caddy con TLS y compose de producción.
+- **0.7** Despliegue continuo: imagen arm64, GHCR, despliegue por SSH con
+  healthcheck y `pg_dump` nocturno en la propia VM.
+
+*Hecho cuando* `https://<dominio>/t/islandia-2026` muestra el visor de la v1
+servido por Spring y PostGIS, y un push a `main` despliega solo.
+
+### M1. Cuentas y API del itinerario (8)
+
+- **1.1** Usuarios, registro y login: Argon2id y JWT RS256.
+- **1.2** Refresh con rotación, detección de reutilización y logout; flag de
+  registro.
+- **1.3** Límite de peticiones con Bucket4j en auth; cuotas por cuenta.
+- **1.4** CRUD de viajes y `TripAccessPolicy`.
+- **1.5** `GET/PUT` del itinerario con `If-Match`, aplicando los cambios por
+  ids estables.
+- **1.6** `ItineraryValidator`: las reglas de `loader.ts` en Java, con
+  ProblemDetail; los casos de `loader.test.ts` pasan a `contract-fixtures/`.
+- **1.7** Test que recorre todos los endpoints y falla si alguno no tiene
+  caso de autorización; tests de cuotas.
+- **1.8** Web: login, registro, sesión silenciosa (una sola renovación a la
+  vez) y «Mis viajes».
+
+*Hecho cuando* un usuario crea un viaje con paradas, otro recibe 404 al
+leerlo y 403 al editar uno que solo puede ver, un PUT con versión vieja da
+412, y todo está desplegado.
+
+### M2. Editor mínimo (7)
+
+- **2.1** Lógica del editor como funciones puras con tests: añadir, borrar y
+  mover paradas, cambiarlas de capítulo.
+- **2.2** Formularios del viaje y de los capítulos.
+- **2.3** Paradas: añadir, borrar, subir y bajar, modo de llegada y texto en
+  Markdown.
+- **2.4** Coordenadas con un clic en el mapa o buscando por nombre
+  (`/geocode`).
+- **2.5** Guardar, resolver el 412 y pintar los errores del servidor en su
+  campo.
+- **2.6** E2E del flujo completo con Playwright.
+- **2.7** Margen. Vista previa en vivo solo si sale gratis: exige que
+  `MapView` actualice sus fuentes con `setData` en vez de rehacer el mapa.
+
+*Hecho cuando* se crea un viaje de 10 paradas en 3 capítulos sin tocar JSON y
+se ve en el visor.
+
+### M3. Compartición y catálogo (6)
+
+- **3.1** Visibilidad y lectura pública con límite de peticiones.
+- **3.2** Enlaces: token aleatorio guardado con hash, caducidad y revocación.
+- **3.3** Catálogo: `featured` por `kind`. Portada con «Viajes hechos» e
+  «Itinerarios».
+- **3.4** Primera plantilla real; el visor muestra «Día N».
+- **3.5** Duplicar una plantilla eligiendo la fecha de inicio
+  (`source_trip_id`).
+- **3.6** Vista previa al compartir (OG) para `/t/{slug}` y `/s/{token}`.
+
+*Hecho cuando* un viaje por enlace se ve sin cuenta, al revocar el enlace deja
+de verse en la misma petición, y alguien duplica una plantilla y la tiene con
+fechas.
+
+### M4. Apertura: cierre del MVP (6)
+
+- **4.1** Cola de trabajos con tests de concurrencia.
+- **4.2** Correo transaccional: verificación de email y recuperación de
+  contraseña. Hay que verificar el email para publicar o subir fotos.
+- **4.3** RGPD: borrado de cuenta en segundo plano, exportación en JSON,
+  política de privacidad y ninguna cookie de seguimiento.
+- **4.4** Administración mínima: desactivar cuentas y despublicar viajes.
+- **4.5** Copias fuera de Oracle con restic y ensayo de restauración.
+- **4.6** README con el diagrama y los porqués, ADR al día, cobertura y
+  SonarQube en CI. Se abre el registro.
+
+*Hecho cuando* una persona desconocida se registra, crea un viaje, lo
+comparte y otra lo ve, y se ha probado una restauración.
+
+### M5. Fotos (6)
+
+- **5.1** Garage en compose y en Testcontainers.
+- **5.2** Subida en streaming, comprobando el tipo real y el tamaño, con
+  cuota de almacenamiento.
+- **5.3** Trabajo de procesado: variantes webp (miniatura incluida), EXIF a
+  columnas y fichero servido sin metadatos.
+- **5.4** URLs firmadas con la caducidad redondeada al día, para que el
+  navegador cachee.
+- **5.5** Fotos en el editor: orden, pie y `focus`.
+- **5.6** Migrar las 45 fotos de Islandia a Garage.
+
+*Hecho cuando* se suben 20 fotos y se ven en el visor, sin GPS en los
+ficheros ni en los endpoints públicos.
+
+### M6. De fotos a paradas (6)
+
+El diferencial del proyecto: al subir un lote de fotos, proponer las paradas.
+
+- **6.1** Fixture de referencia: un CSV con latitud, longitud y hora de las
+  fotos originales de Islandia.
+- **6.2** `ST_ClusterDBSCAN` en una proyección métrica y cortes por huecos de
+  tiempo con funciones de ventana.
+- **6.3** Geocodificación inversa con caché, a 1 petición por segundo.
+- **6.4** API de propuestas: aceptar, corregir o descartar, aplicadas con
+  `If-Match`.
+- **6.5** Interfaz de revisión.
+- **6.6** Calibración y la métrica en el README.
+
+*Hecho cuando* el viaje de Islandia se genera casi entero desde la carpeta de
+fotos, con el porcentaje de paradas acertadas medido.
+
+### M7. Rutas en el servidor (4)
+
+- **7.1** Cliente de OSRM a través de la cola, con caché persistente y cuota
+  diaria.
+- **7.2** Un trabajo por cada tramo en coche o autobús que cambie; el JSON de
+  1,3 MB sale del bundle.
+- **7.3** Sugerir el orden de las paradas (vecino más cercano y 2-opt, en
+  Java).
+- **7.4** Distancia, duración y orden sugerido en la interfaz.
+
+*Hecho cuando* un tramo nuevo en coche tiene su ruta real en menos de un
+minuto, y si OSRM falla se dibuja el spline.
+
+### M8. Extras, solo si sobra tiempo (unas 5)
+
+Exportar a GeoJSON y GPX, importar GPX, interfaz en castellano e inglés y
+acceso con Google.
+
+### Esfuerzo
+
+| M0 | M1 | M2 | M3 | M4 (MVP) | M5 | M6 | M7 | M8 |
+|---|---|---|---|---|---|---|---|---|
+| 7 | 8 | 7 | 6 | 6 | 6 | 6 | 4 | 5 |
+
+Unas 34 sesiones hasta el MVP (unos 4 meses a dos sesiones por semana) y unas
+55 en total. Si un hito se pasa de su cifra, se recortan funciones; el hito
+no se alarga.
+
+## 6. Riesgos
+
+| Riesgo | Mitigación |
+|---|---|
+| Perder el impulso en un proyecto largo | M0 desplegado en 7 sesiones, cada hito termina desplegado, `docs/PLAN.md` dice cuál es el siguiente slice tras cada `/clear`, y dos hitos con post (MVP y M6) |
+| Oracle: falta de capacidad A1, recuperación de instancias con la CPU p95 por debajo del 20 % durante 7 días, cierre de cuenta | Pasar la cuenta a pago por uso con una alerta de presupuesto de 1 € (sigue siendo gratis dentro de Always Free y evita la recuperación); VM reconstruible con cloud-init; copias fuera de Oracle |
+| Imágenes sin arm64 | PostGIS propia; antes de adoptar cualquier imagen, comprobar que publica arm64 |
+| Políticas de OSRM y Nominatim | Cola a 1 petición por segundo, caché permanente, cuota por usuario, spline como alternativa y OpenRouteService como plan B |
+| Abuso con el registro abierto | Verificación de email, cuotas atómicas, flag para cerrar el registro y desactivación de cuentas; Cloudflare Turnstile si hiciera falta |
+| RGPD | Solo email y hash de contraseña, región UE, borrado y exportación de datos, GPS fuera de todo lo publicado y proveedores listados en la política de privacidad |
+| iOS quita el GPS al subir fotos desde el móvil | La importación de fotos a paradas se plantea desde el ordenador |
+| El editor se come el tiempo | Tope de 7 sesiones y nada de arrastrar y soltar |
+
+## 7. Decisiones pendientes
+
+Se deciden en su momento; todas cuestan dinero o crean cuentas.
+
+| Decisión | Cuándo | Recomendación |
+|---|---|---|
+| Dominio | Antes de 0.6 | Comprar uno propio y usar un subdominio para TripMap: resuelve también el dominio pendiente de la v1 y del portfolio. Alternativa gratis: un subdominio de DuckDNS |
+| Cuenta de Oracle a pago por uso | 0.6 | Sí, con alerta de presupuesto |
+| Proveedor de correo | 4.2 | Brevo por SMTP, plan gratuito, con SPF y DKIM en el dominio |
+| Destino de las copias | 4.5 | Backblaze B2, plan gratuito |
+| Plan B de rutas | M7 | OpenRouteService con clave gratuita, solo si OSRM no basta |
+
+## 8. Ideas de `docs/TODO.md` que no entran
+
+Ese fichero tenía un bloque de ideas para una v2, nunca aprobado. Lo que
+entra está en este plan; esto es lo que se descarta y por qué:
+
+- **Modo invitado con `localStorage`:** obliga a migrar borradores al
+  registrarse y no aporta nada al backend.
+- **Editor de bloques de texto e imagen:** el cuerpo sigue en Markdown, como
+  en la v1, y las fotos van por parada.
+- **Proveedor de autenticación gestionado (Clerk, Auth0, Supabase):**
+  construir la autenticación es parte de lo que la v2 quiere demostrar.
+- **Rutas famosas con fotos genéricas:** las sustituyen las plantillas, que
+  no llevan fotos.
+
+## 9. Cómo se trabaja
+
+- Un slice por sesión y `/clear` entre slices, como en la v1. Al terminar:
+  `./mvnw verify` en `api/` y `npm run typecheck && npm run test` en `web/`;
+  resumir y parar.
+- Una rama por hito y PR a `main`. Commits en castellano con Conventional
+  Commits, como en la v1, y solo cuando el autor los pida.
+- `docs/PLAN.md` marca cada slice hecho con su fecha y apunta las
+  desviaciones, como la bitácora de [rediseno-basalto.md](rediseno-basalto.md).
+- Una ADR por cada decisión marcada (ADR), en el slice donde se aplica.
