@@ -12,6 +12,8 @@ Decidido con el autor el 2026-12-11:
   punto de partida.
 - **Registro:** abierto a cualquiera, con cuotas por cuenta y límite de
   peticiones.
+- **Acceso:** con email y contraseña o con Google, los dos desde M1
+  (cambio del 2026-12-11; antes Google iba en los extras).
 - **Despliegue:** Oracle Cloud Always Free, en una VM ARM Ampere A1.
 
 ## 1. Objetivo
@@ -41,6 +43,7 @@ escrita en el slice donde se aplica.
 | Errores | ProblemDetail (RFC 9457) con un JSON Pointer por regla incumplida | El editor pinta cada error en su campo |
 | Autorización | Una única `TripAccessPolicy`: **404** si no puedes leer el viaje (no revela que existe) y **403** si puedes leerlo pero no editarlo. Un test recorre todos los endpoints registrados y falla si alguno no tiene su caso | La autorización en cada endpoint queda comprobada por un test, no por disciplina |
 | Sesión (ADR) | JWT de acceso RS256 de 15 min, emitido por la propia API y validado con el resource server de Spring Security, guardado solo en memoria. Refresh opaco con hash en BD, en cookie `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`, rotado en cada uso y con detección de reutilización. Argon2id para las contraseñas | Estándar, sin proveedor externo, y el Bearer se prueba igual en Swagger que con curl |
+| Acceso con Google (ADR) | OIDC con flujo de código y PKCE, hecho por el servidor con `spring-boot-starter-oauth2-client`. Al volver de Google, la API emite la misma sesión de arriba (cookie de refresh) y redirige a la SPA, que pide su JWT con `/auth/refresh`. La identidad se guarda en `user_identity` por `sub`, nunca por email. Si el email de Google viene verificado y ya existe una cuenta con contraseña, se vinculan; si no viene verificado, no se vincula nada | Un solo tipo de sesión para los dos accesos, así que el resto de la API no sabe cómo entró el usuario. El token de Google no llega al navegador ni se guarda |
 | Frontend (ADR) | **Se deja Astro**: SPA con Vite, React Router y Tailwind, servida por el propio jar de Spring. Spring inyecta las etiquetas OG en `index.html` para `/t/{slug}` y `/s/{token}`. MapLibre va en un chunk aparte, solo en el visor | Todas las páginas dependen de datos o de sesión, así que las islas ya no aportan, y la v1 ya era una sola isla de React que se copia tal cual. Mismo origen: sin CORS y la cookie Strict funciona |
 | Contrato tipado | springdoc genera `api/openapi.json` en `mvn verify` y se versiona; `web/` genera los tipos con `openapi-typescript` y llama con `openapi-fetch`. La CI falla si el fichero no coincide | Una sola fuente de verdad del contrato |
 | Validación en los dos lados | El servidor es la autoridad. Las reglas se describen en fixtures JSON compartidos (`contract-fixtures/`, válidos e inválidos) que pasan en JUnit y en Vitest | El Zod de la v1 sigue en el cliente para los formularios sin que las reglas diverjan |
@@ -71,7 +74,8 @@ parada, y su geometría calculada vive en una tabla aparte.
 
 | Tabla | Campos principales |
 |---|---|
-| `app_user` | id (UUID), email único, password_hash, role (`USER`, `ADMIN`), email_verified_at, disabled_at, created_at |
+| `app_user` | id (UUID), email único, password_hash (nulo si solo entra con Google), role (`USER`, `ADMIN`), email_verified_at, disabled_at, created_at |
+| `user_identity` | id, user_id, provider (`GOOGLE`), subject (el `sub` de Google), email en el momento del alta, created_at; único por (provider, subject) |
 | `refresh_token` | id, user_id, token_hash, family_id, expires_at, revoked_at, replaced_by |
 | `trip` | id, owner_id, slug único, title, description, kind (`JOURNEY`, `TEMPLATE`), start_date (nula en plantillas), visibility (`PRIVATE`, `LINK`, `PUBLIC`), featured, cover_photo_id, source_trip_id, version, created_at, updated_at |
 | `chapter` | id, trip_id, position, title, subtitle, color |
@@ -92,7 +96,7 @@ Prefijo `/api/v1`; OpenAPI navegable en `/swagger-ui`.
 | Grupo | Endpoints | Hito |
 |---|---|---|
 | Público | `GET /public/catalog`, `GET /public/trips/{slug}`, `GET /public/trips/{slug}/geometry` (GeoJSON con ETag), `GET /public/shared/{token}` | M0, M3 |
-| Auth | `POST /auth/register`, `/login`, `/refresh`, `/logout`; después, `/verify-email` y `/password-reset` | M1, M4 |
+| Auth | `POST /auth/register`, `/login`, `/refresh`, `/logout`; `GET /oauth2/authorization/google` y su callback (los gestiona Spring Security); después, `/verify-email` y `/password-reset` | M1, M4 |
 | Mis viajes | `GET/POST /trips`, `GET/PATCH/DELETE /trips/{id}`, `GET/PUT /trips/{id}/itinerary`, `POST /trips/{id}/duplicate`, `GET/POST/DELETE /trips/{id}/share-links` | M1, M3 |
 | Geocodificación | `GET /geocode?q=` (proxy de Nominatim con caché) | M2 |
 | Cuenta | `GET /me/export`, `DELETE /me` | M4 |
@@ -117,7 +121,7 @@ puntos:
    administración y copias. Hasta entonces el registro está cerrado con un
    flag.
 
-**El MVP público (v2.0.0) llega al cerrar M4**, en unas 34 sesiones. Ahí toca
+**El MVP público (v2.0.0) llega al cerrar M4**, en unas 35 sesiones. Ahí toca
 el post del blog; M6 da para el post de actualización.
 
 ### M0. Esqueleto andante (7 sesiones)
@@ -144,23 +148,27 @@ el post del blog; M6 da para el post de actualización.
 *Hecho cuando* `https://<dominio>/t/islandia-2026` muestra el visor de la v1
 servido por Spring y PostGIS, y un push a `main` despliega solo.
 
-### M1. Cuentas y API del itinerario (8)
+### M1. Cuentas y API del itinerario (9)
 
 - **1.1** Usuarios, registro y login: Argon2id y JWT RS256.
 - **1.2** Refresh con rotación, detección de reutilización y logout; flag de
   registro.
-- **1.3** Límite de peticiones con Bucket4j en auth; cuotas por cuenta.
-- **1.4** CRUD de viajes y `TripAccessPolicy`.
-- **1.5** `GET/PUT` del itinerario con `If-Match`, aplicando los cambios por
+- **1.3** Acceso con Google: cliente OAuth en Google Cloud, `user_identity`,
+  alta o vinculación por email verificado y la misma cookie de refresh. Tests
+  con un proveedor OIDC simulado (WireMock), sin llamar a Google. El flag de
+  registro también cierra el alta con Google.
+- **1.4** Límite de peticiones con Bucket4j en auth; cuotas por cuenta.
+- **1.5** CRUD de viajes y `TripAccessPolicy`.
+- **1.6** `GET/PUT` del itinerario con `If-Match`, aplicando los cambios por
   ids estables.
-- **1.6** `ItineraryValidator`: las reglas de `loader.ts` en Java, con
+- **1.7** `ItineraryValidator`: las reglas de `loader.ts` en Java, con
   ProblemDetail; los casos de `loader.test.ts` pasan a `contract-fixtures/`.
-- **1.7** Test que recorre todos los endpoints y falla si alguno no tiene
+- **1.8** Test que recorre todos los endpoints y falla si alguno no tiene
   caso de autorización; tests de cuotas.
-- **1.8** Web: login, registro, sesión silenciosa (una sola renovación a la
-  vez) y «Mis viajes».
+- **1.9** Web: login, registro, botón «Entrar con Google», sesión silenciosa
+  (una sola renovación a la vez) y «Mis viajes».
 
-*Hecho cuando* un usuario crea un viaje con paradas, otro recibe 404 al
+*Hecho cuando* un usuario entra con Google y otro con contraseña, uno crea un viaje con paradas, otro recibe 404 al
 leerlo y 403 al editar uno que solo puede ver, un PUT con versión vieja da
 412, y todo está desplegado.
 
@@ -201,7 +209,8 @@ fechas.
 
 - **4.1** Cola de trabajos con tests de concurrencia.
 - **4.2** Correo transaccional: verificación de email y recuperación de
-  contraseña. Hay que verificar el email para publicar o subir fotos.
+  contraseña. Hay que verificar el email para publicar o subir fotos; las
+  cuentas de Google llegan ya verificadas.
 - **4.3** RGPD: borrado de cuenta en segundo plano, exportación en JSON,
   política de privacidad y ninguna cookie de seguimiento.
 - **4.4** Administración mínima: desactivar cuentas y despublicar viajes.
@@ -257,18 +266,18 @@ fotos, con el porcentaje de paradas acertadas medido.
 *Hecho cuando* un tramo nuevo en coche tiene su ruta real en menos de un
 minuto, y si OSRM falla se dibuja el spline.
 
-### M8. Extras, solo si sobra tiempo (unas 5)
+### M8. Extras, solo si sobra tiempo (unas 4)
 
-Exportar a GeoJSON y GPX, importar GPX, interfaz en castellano e inglés y
-acceso con Google.
+Exportar a GeoJSON y GPX, importar GPX e interfaz en castellano e inglés.
+(El acceso con Google pasó a M1 el 2026-12-11.)
 
 ### Esfuerzo
 
 | M0 | M1 | M2 | M3 | M4 (MVP) | M5 | M6 | M7 | M8 |
 |---|---|---|---|---|---|---|---|---|
-| 7 | 8 | 7 | 6 | 6 | 6 | 6 | 4 | 5 |
+| 7 | 9 | 7 | 6 | 6 | 6 | 6 | 4 | 4 |
 
-Unas 34 sesiones hasta el MVP (unos 4 meses a dos sesiones por semana) y unas
+Unas 35 sesiones hasta el MVP (unos 4 meses a dos sesiones por semana) y unas
 55 en total. Si un hito se pasa de su cifra, se recortan funciones; el hito
 no se alarga.
 
@@ -281,7 +290,8 @@ no se alarga.
 | Imágenes sin arm64 | PostGIS propia; antes de adoptar cualquier imagen, comprobar que publica arm64 |
 | Políticas de OSRM y Nominatim | Cola a 1 petición por segundo, caché permanente, cuota por usuario, spline como alternativa y OpenRouteService como plan B |
 | Abuso con el registro abierto | Verificación de email, cuotas atómicas, flag para cerrar el registro y desactivación de cuentas; Cloudflare Turnstile si hiciera falta |
-| RGPD | Solo email y hash de contraseña, región UE, borrado y exportación de datos, GPS fuera de todo lo publicado y proveedores listados en la política de privacidad |
+| Vincular por email una cuenta ajena con Google | Solo se vincula si Google marca el email como verificado; la identidad se busca por `sub`, no por email |
+| RGPD | Solo email, hash de contraseña y el `sub` de Google, región UE, borrado y exportación de datos, GPS fuera de todo lo publicado y proveedores listados en la política de privacidad |
 | iOS quita el GPS al subir fotos desde el móvil | La importación de fotos a paradas se plantea desde el ordenador |
 | El editor se come el tiempo | Tope de 7 sesiones y nada de arrastrar y soltar |
 
@@ -293,6 +303,7 @@ Se deciden en su momento; todas cuestan dinero o crean cuentas.
 |---|---|---|
 | Dominio | Antes de 0.6 | Comprar uno propio y usar un subdominio para TripMap: resuelve también el dominio pendiente de la v1 y del portfolio. Alternativa gratis: un subdominio de DuckDNS |
 | Cuenta de Oracle a pago por uso | 0.6 | Sí, con alerta de presupuesto |
+| Cliente OAuth de Google | 1.3 | Proyecto propio en Google Cloud (gratis), pantalla de consentimiento solo con `openid email profile`, que no necesita verificación de Google. Redirect en `localhost` para desarrollo y en el dominio de producción |
 | Proveedor de correo | 4.2 | Brevo por SMTP, plan gratuito, con SPF y DKIM en el dominio |
 | Destino de las copias | 4.5 | Backblaze B2, plan gratuito |
 | Plan B de rutas | M7 | OpenRouteService con clave gratuita, solo si OSRM no basta |
