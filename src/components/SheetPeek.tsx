@@ -5,10 +5,12 @@ import { useTripStore } from '@/lib/tripStore';
 
 /**
  * La cabecera de la hoja de móvil recogida: la línea de arriba, el título y una
- * miniatura de la parada, que avisa de que hay fotos y relato debajo.
+ * miniatura de la parada, que avisa de que hay fotos y relato debajo y, al
+ * pulsarla, despliega la hoja.
  */
 export function SheetPeek() {
   const stop = useTripStore(selectCurrentStop);
+  const openStory = useTripStore((state) => state.openStory);
   const photo = stop.photos[0];
 
   return (
@@ -17,14 +19,21 @@ export function SheetPeek() {
         <StopMeta compact />
       </div>
       {photo !== undefined && (
-        <img
-          key={photo.src}
-          src={withBase(photo.src)}
-          alt=""
-          width={photo.width}
-          height={photo.height}
-          className="mt-3.5 size-14 shrink-0 rounded-[3px] object-cover"
-        />
+        <button
+          type="button"
+          onClick={openStory}
+          aria-label="Abrir el relato de la parada"
+          className="mt-3.5 shrink-0 cursor-pointer rounded-[3px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        >
+          <img
+            key={photo.src}
+            src={withBase(photo.src)}
+            alt=""
+            width={photo.width}
+            height={photo.height}
+            className="size-14 rounded-[3px] object-cover"
+          />
+        </button>
       )}
     </div>
   );

@@ -715,6 +715,18 @@ test.describe('galería a pantalla completa', () => {
     }
   });
 
+  test('en móvil, pulsar la miniatura de la hoja recogida despliega el relato', async ({ page }) => {
+    test.skip(test.info().project.name !== 'movil', 'la hoja recogida solo existe en móvil');
+    await openTrip(page, '?stop=thingvellir');
+    await page.getByRole('button', { name: 'Abrir el relato de la parada' }).click();
+    await expect(page.getByRole('button', { name: 'Recoger el relato' })).toBeVisible();
+    await expect(
+      page.getByRole('complementary', { name: 'Detalle de la parada' }).getByRole('button', {
+        name: 'Ver las fotos a pantalla completa',
+      }),
+    ).toBeVisible();
+  });
+
   test('en móvil la miniatura activa se ve siempre, y apaisado sigue siendo móvil', async ({
     page,
   }) => {
