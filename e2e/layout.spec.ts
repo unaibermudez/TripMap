@@ -299,10 +299,12 @@ test.describe('layout del viaje', () => {
     if (testInfo.project.name === 'escritorio') await expectCardBesideRail(page);
     // Solo la tarjeta o la hoja navegan a la siguiente parada.
     await expect(page.getByRole('button', { name: /Siguiente/ })).toHaveCount(1);
-    // En la primera parada no hay anterior: el botón dice dónde se está.
-    await expect(page.getByRole('button', { name: /Anterior/ })).toBeDisabled();
-    await expect(page.getByRole('button', { name: /Anterior/ })).toContainText('Inicio del viaje');
-    await expect(page.getByRole('button', { name: /Siguiente/ })).toContainText('Camping de Hveragerði');
+    // En la primera parada no hay anterior: la acción secundaria vuelve a la portada.
+    await expect(page.getByRole('button', { name: /Anterior/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Volver a la portada' })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: /Siguiente/ })).toHaveAccessibleName(
+      'Siguiente parada: Camping de Hveragerði',
+    );
     await shoot(page, testInfo, '01-inicial');
   });
 
@@ -401,7 +403,9 @@ test.describe('tarjeta de la parada', () => {
     ).toBeVisible();
     await expect(panel.getByText('64,27° N · 21,12° O')).toBeVisible();
     await expect(panel.getByText(desktop ? 'Llegada en coche' : 'En coche', { exact: true })).toBeVisible();
-    await expect(panel.getByRole('button', { name: /Anterior/ })).toContainText('Cráter Kerið');
+    await expect(panel.getByRole('button', { name: /Anterior/ })).toHaveAccessibleName(
+      'Anterior: Cráter Kerið',
+    );
     await expect(panel.getByRole('button', { name: /Siguiente/ })).toContainText('Gullfoss');
 
     const thumbs = panel.getByRole('button', { name: /^Ver foto \d+/ });
@@ -462,21 +466,30 @@ test.describe('tarjeta de la parada', () => {
     expect(await scroller.evaluate((element) => element.scrollTop)).toBe(0);
   });
 
-  test('en la última parada no hay siguiente, y el botón no pierde el foco', async ({ page }) => {
+  test('en la última parada el botón principal pasa a «Ver el viaje entero» sin perder el foco', async ({
+    page,
+  }) => {
     // La última parada (la vuelta al aeropuerto) no tiene fotos: la tarjeta
     // también tiene que verse bien sin ellas.
     await openTrip(page, '?stop=blue-lagoon');
     const next = page.getByRole('button', { name: /Siguiente/ });
     await next.click();
     await expect(page).toHaveURL(/\?stop=keflavik-regreso$/);
-    await expect(next).toBeDisabled();
-    await expect(next).toContainText('Fin del viaje');
-    await expect(next).toBeFocused();
-
-    // Desactivado, pero con `aria-disabled`: pulsarlo no hace nada.
+    await expect(next).toHaveCount(0);
+    const whole = page.getByRole('button', { name: 'Ver el viaje entero' });
+    await expect(whole).toBeFocused();
+    // Es el mismo botón: Enter lleva a la vista general.
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\?stop=keflavik-regreso$/);
-    await expect(next).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Todo el viaje' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    // El cierre va al final del relato (en móvil, con la hoja desplegada).
+    await page.getByRole('button', { name: /Abrir el relato de Aeropuerto de Keflavík/ }).click();
+    await expect(page.getByRole('region', { name: 'Fin del viaje' })).toContainText(
+      '30 paradas en 11 días',
+    );
   });
 });
 

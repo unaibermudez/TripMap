@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { loadTrip } from '@/lib/loader';
 import {
+  chapterDetail,
+  chapterEyebrow,
+  chapterStartLabel,
   chipEyebrow,
+  endSummary,
   galleryCounter,
   galleryLabel,
   introStats,
@@ -12,6 +16,7 @@ import {
   stepTargets,
   stopCounter,
   stopEyebrow,
+  tripProgress,
 } from '@/lib/panelText';
 import type { Trip } from '@/lib/schema';
 import { chapterSegments } from '@/lib/timeline';
@@ -140,5 +145,32 @@ describe('introStats', () => {
       { value: 1, label: 'parada' },
       { value: 1, label: 'capítulo' },
     ]);
+  });
+});
+
+describe('textos de capítulo, progreso y cierre', () => {
+  it('la línea del capítulo y la cabecera de su primera parada', () => {
+    expect(chapterEyebrow(3, 6, 'Glaciares del sureste')).toBe('Cap. 3 de 6 · Glaciares del sureste');
+    expect(chapterStartLabel(4, 6)).toBe('Empieza el capítulo 4 de 6');
+  });
+
+  it('el detalle del capítulo dice sus fechas y cuántas paradas tiene', () => {
+    const [norte, sur] = chapterSegments(makeTrip());
+    expect(norte && chapterDetail(norte)).toBe('29 abr – 1 may · 2 paradas');
+    expect(sur && chapterDetail(sur)).toBe('1 may · 1 parada');
+  });
+
+  it('el progreso cuenta la parada actual y no se sale de 0 a 1', () => {
+    expect(tripProgress(0, 4)).toBe(0.25);
+    expect(tripProgress(3, 4)).toBe(1);
+    expect(tripProgress(9, 4)).toBe(1);
+    expect(tripProgress(0, 0)).toBe(0);
+  });
+
+  it('el cierre resume paradas, días, capítulos y fechas', () => {
+    expect(endSummary(makeTrip())).toEqual({
+      title: '3 paradas en 3 días',
+      detail: '2 capítulos · 29 abr – 1 may 2026',
+    });
   });
 });
