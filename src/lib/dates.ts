@@ -104,3 +104,18 @@ export function tripDateRange(
   if (first === undefined || last === undefined) throw new Error('El viaje no tiene paradas.');
   return format(first, last);
 }
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Cuántos días dura el viaje, contando el primero y el último. Las fechas son
+ * días de calendario (ISO sin hora), así que se restan en UTC.
+ */
+export function tripDayCount(trip: {
+  stops: readonly Pick<Stop, 'dateStart' | 'dateEnd'>[];
+}): number {
+  const days = tripDateRange(trip, (start, end) =>
+    String((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / DAY_MS + 1),
+  );
+  return Number(days);
+}

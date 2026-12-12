@@ -16,18 +16,33 @@ El mapa ocupa la pantalla entera y todo lo demás flota encima como placas
 oscuras. Es el diseño «Basalto» (SLICE 10, §7): tema oscuro, títulos en serif
 y datos en monoespaciada.
 
+- **Portada**, al entrar sin `?stop=`: el viaje entero en sus colores, una
+  placa con el título, las fechas, un resumen y las cifras (días, paradas,
+  capítulos), y una sola acción principal, «Empezar el viaje» (o `→`). La
+  leyenda de capítulos deja empezar por cualquiera. Con `?stop=` se entra
+  directo en la parada.
 - **Mapa interactivo**, a sangre. Dibuja la ruta aproximada del viaje en el
   color de cada capítulo, punteada donde aún no se ha llegado, y marca las
-  paradas. Arriba a la izquierda, el título del viaje; al lado, una barra para
+  paradas. La siguiente parada lleva un anillo fino y, al pasar el ratón por
+  una parada, un tooltip dice su nombre y su fecha. Arriba a la izquierda, el título del viaje; al lado, una barra para
   encuadrar la parada actual o el viaje entero y para elegir el tipo de mapa.
-- **Tarjeta de la parada**, a la derecha en escritorio: foto, miniaturas,
-  fechas, texto y los botones de anterior y siguiente. En la **vista
+- **Tarjeta de la parada**, a la derecha en escritorio: una barra de progreso
+  del viaje, la cabecera del capítulo en su primera parada, foto, miniaturas,
+  fechas y texto. Abajo, la acción principal: «Siguiente parada» rellena con
+  el color del capítulo y el nombre de a dónde lleva; «Anterior» es un enlace
+  secundario (en la primera parada, «Volver a la portada»). En la última
+  parada la principal pasa a «Ver el viaje entero» y el relato termina con
+  una tarjeta de cierre. En la **vista
   general** del viaje la sustituye una ficha pequeña de la parada, con la
   leyenda de capítulos.
 - **Raíl de la línea de tiempo**, abajo. Permite avanzar y retroceder por el
   viaje y está sincronizado con el mapa en ambos sentidos.
 - **En móvil**, el raíl y la parada van en una hoja inferior que se despliega
-  tocando o arrastrando su asa.
+  tocando o arrastrando su asa. Recogida enseña el título, una miniatura y
+  la acción principal.
+- **Pistas de uso que se enseñan una vez** y se recuerdan en `localStorage`:
+  «Desliza hacia arriba para leer el relato» en el asa de móvil y «← → para
+  moverte por el viaje» en la tarjeta de escritorio. Nunca un tutorial.
 - **Galería a pantalla completa** con las fotos de la parada, sobre el mapa
   velado y con un minimapa que sitúa la parada.
 
@@ -215,6 +230,12 @@ inservible.
 **Al cargar**, si `?stop=` trae un id que no existe se cae al índice 0 y se
 limpia el parámetro. Al ser un sitio estático, esto se resuelve en cliente
 durante la hidratación.
+
+**La portada es la URL sin parámetro.** Si la app tiene portada (`hasIntro`),
+entrar en ella o salir es navegar: empezar el viaje empuja `?stop=<primera>`,
+volver a la portada empuja la URL limpia y atrás hasta una entrada sin
+parámetro vuelve a la portada. Sin portada (los tests de `urlSync` que la
+apagan), esa entrada lleva a la primera parada como antes.
 
 **Solo la parada va a la URL.** `urlSync.ts` reacciona únicamente a
 `currentStopIndex` e `isScrubbing`. La vista general, la foto visible, la
@@ -823,8 +844,10 @@ al cargar.
 ### Trip
 
 ```
-title, stops[], chapters[], legs[]
+title, summary?, stops[], chapters[], legs[]
 ```
+
+`summary`, opcional, es la frase que presenta el viaje en la portada.
 
 `title` es el nombre del viaje («Islandia»): lo muestra la placa del título y
 va en el `<title>` de la página («Islandia · TripMap»). Se escribe en

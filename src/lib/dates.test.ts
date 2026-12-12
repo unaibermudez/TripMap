@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { formatDateRange, formatShortDay, formatShortRange, tripDateRange } from '@/lib/dates';
+import {
+  formatDateRange,
+  formatShortDay,
+  formatShortRange,
+  tripDateRange,
+  tripDayCount,
+} from '@/lib/dates';
 
 describe('formatShortDay', () => {
   it('da el día y el mes, sin cero delante', () => {
@@ -82,5 +88,26 @@ describe('tripDateRange', () => {
   it('admite el formato corto, sin año, para el título en móvil', () => {
     const stops = [{ dateStart: '2026-04-29' }, { dateStart: '2026-04-30', dateEnd: '2026-05-01' }];
     expect(tripDateRange({ stops }, formatShortRange)).toBe('29 abr – 1 may');
+  });
+});
+
+describe('tripDayCount', () => {
+  it('cuenta el primer y el último día, aunque el viaje cambie de mes', () => {
+    const trip = {
+      stops: [
+        { dateStart: '2026-04-29' },
+        { dateStart: '2026-05-02', dateEnd: '2026-05-03' },
+        { dateStart: '2026-05-09' },
+      ],
+    };
+    expect(tripDayCount(trip)).toBe(11);
+  });
+
+  it('un viaje de un solo día dura uno', () => {
+    expect(tripDayCount({ stops: [{ dateStart: '2026-03-28' }] })).toBe(1);
+  });
+
+  it('no se descuadra con el cambio de hora de marzo', () => {
+    expect(tripDayCount({ stops: [{ dateStart: '2026-03-28' }, { dateStart: '2026-03-30' }] })).toBe(3);
   });
 });

@@ -5,6 +5,7 @@ import { Gallery } from '@/components/Gallery';
 import { MapView } from '@/components/MapView';
 import { StopPanel } from '@/components/StopPanel';
 import { Timeline } from '@/components/Timeline';
+import { TripIntro } from '@/components/TripIntro';
 import { TripTitle } from '@/components/TripTitle';
 import { keyAction } from '@/lib/keyboard';
 import { layoutCssVars } from '@/lib/layout';
@@ -19,6 +20,7 @@ export function App() {
   const isPanelOpen = useTripStore((state) => state.isPanelOpen);
   const isOverview = useTripStore((state) => state.isOverview);
   const isGalleryOpen = useTripStore((state) => state.isGalleryOpen);
+  const isIntro = useTripStore((state) => state.isIntro);
   // Altura de la hoja de móvil mientras se arrastra. Vive aquí, y no en la
   // hoja, porque la atribución del mapa la sigue a través de `--sheet-h`. Solo
   // al soltar pasa algo al store.
@@ -37,6 +39,7 @@ export function App() {
       if (action === null) return;
 
       state[action]();
+      if (action === 'next' || action === 'prev') state.dismissHint('keys');
       // Si no, además de navegar se desplazaría la pista o la página entera. Con
       // Esc, además, el navegador pediría cerrar el diálogo de la galería por su
       // cuenta: así lo cierra solo el store (Gallery.tsx).
@@ -54,14 +57,21 @@ export function App() {
       // Oculta las placas tras la galería (global.css).
       data-gallery-open={isGalleryOpen ? '' : undefined}
       className="relative h-full w-full overflow-hidden bg-basalt"
-      style={layoutCssVars({ isOverview, isPanelOpen }, sheetDragHeight) as CSSProperties}
+      style={layoutCssVars({ isOverview, isPanelOpen, isIntro }, sheetDragHeight) as CSSProperties}
     >
       <MapView />
-      <TripTitle />
-      <BottomSheet dragHeight={sheetDragHeight} onDragHeight={setSheetDragHeight}>
-        <Timeline />
-        <StopPanel />
-      </BottomSheet>
+      {/* La portada sustituye al título, al raíl y a la tarjeta. */}
+      {isIntro ? (
+        <TripIntro />
+      ) : (
+        <>
+          <TripTitle />
+          <BottomSheet dragHeight={sheetDragHeight} onDragHeight={setSheetDragHeight}>
+            <Timeline />
+            <StopPanel />
+          </BottomSheet>
+        </>
+      )}
       {isOverview && <ChaptersLegend />}
       <Gallery />
     </div>

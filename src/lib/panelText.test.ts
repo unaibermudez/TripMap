@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { loadTrip } from '@/lib/loader';
 import {
+  chapterDetail,
+  chapterEyebrow,
+  chapterStartLabel,
   chipEyebrow,
+  endSummary,
   galleryCounter,
   galleryLabel,
+  introStats,
   legendDetail,
   minimapLabel,
   photoAlt,
@@ -11,6 +16,7 @@ import {
   stepTargets,
   stopCounter,
   stopEyebrow,
+  tripProgress,
 } from '@/lib/panelText';
 import type { Trip } from '@/lib/schema';
 import { chapterSegments } from '@/lib/timeline';
@@ -119,5 +125,52 @@ describe('legendDetail', () => {
     const [norte, sur] = chapterSegments(makeTrip());
     expect(norte && legendDetail(norte)).toBe('29 abr – 1 may · 2');
     expect(sur && legendDetail(sur)).toBe('1 may · 1');
+  });
+});
+
+describe('introStats', () => {
+  it('días, paradas y capítulos del viaje', () => {
+    expect(introStats(makeTrip())).toEqual([
+      { value: 3, label: 'días' },
+      { value: 3, label: 'paradas' },
+      { value: 2, label: 'capítulos' },
+    ]);
+  });
+
+  it('en singular cuando hay uno', () => {
+    const trip = makeTrip();
+    const one = { ...trip, stops: trip.stops.slice(0, 1), chapters: trip.chapters.slice(0, 1) };
+    expect(introStats(one)).toEqual([
+      { value: 1, label: 'día' },
+      { value: 1, label: 'parada' },
+      { value: 1, label: 'capítulo' },
+    ]);
+  });
+});
+
+describe('textos de capítulo, progreso y cierre', () => {
+  it('la línea del capítulo y la cabecera de su primera parada', () => {
+    expect(chapterEyebrow(3, 6, 'Glaciares del sureste')).toBe('Cap. 3 de 6 · Glaciares del sureste');
+    expect(chapterStartLabel(4, 6)).toBe('Empieza el capítulo 4 de 6');
+  });
+
+  it('el detalle del capítulo dice sus fechas y cuántas paradas tiene', () => {
+    const [norte, sur] = chapterSegments(makeTrip());
+    expect(norte && chapterDetail(norte)).toBe('29 abr – 1 may · 2 paradas');
+    expect(sur && chapterDetail(sur)).toBe('1 may · 1 parada');
+  });
+
+  it('el progreso cuenta la parada actual y no se sale de 0 a 1', () => {
+    expect(tripProgress(0, 4)).toBe(0.25);
+    expect(tripProgress(3, 4)).toBe(1);
+    expect(tripProgress(9, 4)).toBe(1);
+    expect(tripProgress(0, 0)).toBe(0);
+  });
+
+  it('el cierre resume paradas, días, capítulos y fechas', () => {
+    expect(endSummary(makeTrip())).toEqual({
+      title: '3 paradas en 3 días',
+      detail: '2 capítulos · 29 abr – 1 may 2026',
+    });
   });
 });
