@@ -28,7 +28,9 @@ export function CollapsedChapter({ segment, side, adjacent }: CollapsedChapterPr
       // Interlineado `normal`, como el diseño: con el 1.5 heredado, los 6 px
       // entre título, fechas y puntos se veían bastante más.
       className={`flex min-w-11 shrink cursor-pointer items-center border-hairline text-left hover:bg-white/5 md:w-[148px] md:min-w-16 md:flex-col md:items-stretch md:justify-center md:gap-1.5 md:overflow-hidden md:px-4 md:leading-[normal] ${
-        past ? 'border-r' : 'border-l'
+        // Lo que queda por delante pesa menos que el capítulo abierto; al
+        // pasar por encima recupera el contraste.
+        past ? 'border-r' : 'border-l md:opacity-70 md:hover:opacity-100 md:focus-visible:opacity-100'
       } ${adjacent ? '' : 'max-md:hidden'}`}
     >
       {/* Móvil: el anterior es solo una flecha; el siguiente lleva su título. */}
