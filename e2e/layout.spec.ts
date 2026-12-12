@@ -32,7 +32,11 @@ const CANVAS_BLANK_BYTES = 15_000;
 /** Lo que tarda el `flyTo` (§3.4) más un margen para que el mapa quede quieto. */
 const FLY_SETTLE_MS = 2_000;
 
-async function openTrip(page: Page, query = ''): Promise<void> {
+/**
+ * Sin parámetro la app abre la portada; los tests de la parada entran por la
+ * primera, como hacía antes de tener portada. La portada pide `query` vacío.
+ */
+async function openTrip(page: Page, query = '?stop=keflavik'): Promise<void> {
   // Relativo a propósito: `/` sería la raíz del puerto, que está fuera de la
   // base del sitio (§3.9).
   await page.goto(`./${query}`);
@@ -86,7 +90,8 @@ async function expectNothingOverflows(page: Page): Promise<void> {
         scroller === null ? null : scroller.scrollHeight - scroller.clientHeight,
     };
   });
-  expect(scroll.timelineOverflowY).toBe(0);
+  // En la portada no hay raíl.
+  if (scroll.timelineOverflowY !== null) expect(scroll.timelineOverflowY).toBe(0);
 
   const regions = {
     mapa: page.locator('canvas.maplibregl-canvas'),
@@ -95,9 +100,14 @@ async function expectNothingOverflows(page: Page): Promise<void> {
     // Tiene que seguir viéndose entera: es la condición de uso del basemap
     // activo (§2.3). Que no la tape ninguna placa lo mira `expectAttributionClear`.
     atribucion: page.locator('.maplibregl-ctrl-attrib-inner'),
+    // Solo en la portada, que no tiene ni panel ni raíl.
+    presentacion: page.getByRole('region', { name: 'Islandia' }),
   };
+  const isIntro = (await regions.presentacion.count()) > 0;
 
   for (const [nombre, locator] of Object.entries(regions)) {
+    const onlyOutsideIntro = nombre === 'panel' || nombre === 'timeline';
+    if (nombre === 'presentacion' ? !isIntro : isIntro && onlyOutsideIntro) continue;
     const box = await locator.boundingBox();
     expect(box, `${nombre} no tiene caja`).not.toBeNull();
     if (box === null) continue;
@@ -136,7 +146,7 @@ function overlays(page: Page) {
     controles: page.getByRole('group', { name: 'Encuadre del mapa' }).locator('..'),
     hoja: page.getByRole('button', { name: /el relato$/ }).locator('..'),
     // Solo en la vista general de escritorio.
-    leyenda: page.getByRole('region', { name: 'Capítulos' }),
+    leyenda: page.getByRole('navigation', { name: 'Capítulos' }),
   };
 }
 
@@ -924,6 +934,53 @@ test.describe('hoja inferior en móvil', () => {
     await page.getByRole('button', { name: 'Desplegar el relato' }).focus();
     await page.keyboard.press('Enter');
     await expect(cuerpo).toBeVisible();
+  });
+});
+
+test.describe('portada', () => {
+  test('presenta el viaje y «Empezar el viaje» lleva a la primera parada; atrás vuelve', async ({
+    page,
+  }, testInfo) => {
+    await openTrip(page, '');
+    const desktop = testInfo.project.name === 'escritorio';
+    const empezar = page.getByRole('button', { name: 'Empezar el viaje' });
+    const { leyenda, rail } = overlays(page);
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Islandia' })).toBeVisible();
+    await expect(page.getByText('once días')).toBeVisible();
+    await expect(empezar).toBeVisible();
+    await expect(rail).toHaveCount(0);
+    await expect(page.getByRole('complementary', { name: 'Detalle de la parada' })).toHaveCount(0);
+    if (desktop) {
+      await expect(leyenda).toBeVisible();
+      await expect(leyenda.getByRole('button')).toHaveCount(6);
+    }
+    await page.waitForTimeout(FLY_SETTLE_MS);
+    await expectNothingOverflows(page);
+    await expectAttributionClear(page, 'portada');
+    await shoot(page, testInfo, '00-portada');
+
+    await empezar.click();
+    await expect(page).toHaveURL(/\?stop=keflavik$/);
+    await expect(rail).toBeVisible();
+    await expect(empezar).toHaveCount(0);
+
+    await page.goBack();
+    await expect(empezar).toBeVisible();
+    expect(new URL(page.url()).search).toBe('');
+  });
+
+  test('en escritorio, → empieza el viaje y un capítulo de la leyenda lleva a su primera parada', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'escritorio', 'la leyenda y el teclado son de escritorio');
+    await openTrip(page, '');
+    await page.keyboard.press('ArrowRight');
+    await expect(page).toHaveURL(/\?stop=keflavik$/);
+
+    await page.goBack();
+    await overlays(page).leyenda.getByRole('button', { name: 'Ir al capítulo Costa Sur' }).click();
+    await expect(page).toHaveURL(/\?stop=seljalandsfoss$/);
   });
 });
 

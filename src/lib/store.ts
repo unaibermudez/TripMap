@@ -18,6 +18,16 @@ export interface TripState {
   isPanelOpen: boolean;
   /** Vista general del viaje entero en vez de la parada activa. */
   isOverview: boolean;
+  /**
+   * La app se abre con portada (`createTripStore(trip, { intro: true })`). Lo
+   * mira la URL: volver atrás hasta una entrada sin parada lleva a la portada.
+   */
+  readonly hasIntro: boolean;
+  /**
+   * Portada: la vista general con la presentación del viaje y «Empezar el
+   * viaje». Siempre va con `isOverview` y la parada 0.
+   */
+  isIntro: boolean;
   /** Foto visible de la parada activa; vuelve a 0 al cambiar de parada. */
   photoIndex: number;
   /** Galería a pantalla completa abierta sobre las fotos de la parada activa. */
@@ -33,6 +43,10 @@ export interface TripState {
   showOverview: () => void;
   exitOverview: () => void;
   openStory: () => void;
+  /** Sale de la portada a la primera parada. */
+  startTrip: () => void;
+  /** Vuelve a la portada, desde la primera parada. */
+  showIntro: () => void;
   setPhoto: (index: number) => void;
   nextPhoto: () => void;
   prevPhoto: () => void;
@@ -49,7 +63,7 @@ export type TripStore = StoreApi<TripState>;
  * Es una factoría en vez de un módulo con estado para poder montar un store
  * limpio por test; la instancia que usa la app está en `@/lib/tripStore`.
  */
-export function createTripStore(trip: Trip): TripStore {
+export function createTripStore(trip: Trip, { intro = false }: { intro?: boolean } = {}): TripStore {
   const lastIndex = trip.stops.length - 1;
 
   const photoCount = (state: TripState): number =>
@@ -69,7 +83,9 @@ export function createTripStore(trip: Trip): TripStore {
     isScrubbing: false,
     // Cerrada de entrada: en un móvil el mapa es lo primero que hay que ver.
     isPanelOpen: false,
-    isOverview: false,
+    isOverview: intro,
+    hasIntro: intro,
+    isIntro: intro,
     photoIndex: 0,
     isGalleryOpen: false,
 
@@ -79,13 +95,20 @@ export function createTripStore(trip: Trip): TripStore {
       // Sin cambio no se notifica: la capa de URL cuenta cada aviso como una
       // navegación y metería entradas de historial de más.
       if (target === get().currentStopIndex) {
-        // Elegir la parada que ya está activa sí saca de la vista general.
-        if (get().isOverview) set({ isOverview: false });
+        // Elegir la parada que ya está activa sí saca de la vista general (y de
+        // la portada).
+        if (get().isOverview) set({ isOverview: false, isIntro: false });
         return;
       }
       // Todo en un solo `set` para que nadie vea la foto o la galería de una
       // parada aplicadas a otra.
-      set({ currentStopIndex: target, photoIndex: 0, isGalleryOpen: false, isOverview: false });
+      set({
+        currentStopIndex: target,
+        photoIndex: 0,
+        isGalleryOpen: false,
+        isOverview: false,
+        isIntro: false,
+      });
     },
 
     goToChapter: (chapterId) => {
@@ -103,8 +126,15 @@ export function createTripStore(trip: Trip): TripStore {
       set({ basemapId: id });
     },
 
-    next: () => get().goToStop(get().currentStopIndex + 1),
-    prev: () => get().goToStop(get().currentStopIndex - 1),
+    // Desde la portada, «siguiente» es empezar por la primera parada, no
+    // saltársela; «anterior» no tiene a dónde ir.
+    next: () => {
+      if (get().isIntro) get().startTrip();
+      else get().goToStop(get().currentStopIndex + 1);
+    },
+    prev: () => {
+      if (!get().isIntro) get().goToStop(get().currentStopIndex - 1);
+    },
 
     startScrub: () => {
       if (!get().isScrubbing) set({ isScrubbing: true });
@@ -122,7 +152,7 @@ export function createTripStore(trip: Trip): TripStore {
       set({ isOverview: true, isPanelOpen: false });
     },
     exitOverview: () => {
-      if (get().isOverview) set({ isOverview: false });
+      if (get().isOverview) set({ isOverview: false, isIntro: false });
     },
     openStory: () => {
       const { isOverview, isPanelOpen } = get();
@@ -130,7 +160,23 @@ export function createTripStore(trip: Trip): TripStore {
       // Lo que pide la ficha de la vista general: volver a la parada con su
       // relato a la vista. En móvil eso es desplegar la hoja; en escritorio la
       // hoja no se mira y basta con salir de la vista general.
-      set({ isOverview: false, isPanelOpen: true });
+      set({ isOverview: false, isIntro: false, isPanelOpen: true });
+    },
+
+    startTrip: () => {
+      if (!get().isIntro) return;
+      set({ isIntro: false, isOverview: false });
+    },
+    showIntro: () => {
+      if (get().isIntro) return;
+      set({
+        isIntro: true,
+        isOverview: true,
+        isPanelOpen: false,
+        currentStopIndex: 0,
+        photoIndex: 0,
+        isGalleryOpen: false,
+      });
     },
 
     setPhoto: (index) => {

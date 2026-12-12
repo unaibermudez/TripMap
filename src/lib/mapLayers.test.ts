@@ -42,6 +42,8 @@ function passes(filter: Filter, index: number): boolean {
       return index >= value;
     case '==':
       return index === value;
+    case '!=':
+      return index !== value;
     default:
       throw new Error(`Operador inesperado: ${String(operator)}`);
   }
@@ -215,5 +217,17 @@ describe('minimapLayers', () => {
     expect(dark).not.toBe('#E2B35C');
     expect(halo?.paint).toMatchObject({ 'circle-stroke-color': dark });
     expect(stop?.paint).toMatchObject({ 'circle-color': dark, 'circle-stroke-color': '#FFFFFF' });
+  });
+});
+
+describe('filtersFor en la portada (preview)', () => {
+  it('pinta el viaje entero como recorrido y solo marca la parada de salida', () => {
+    const filters = filtersFor(0, true);
+    expect(matching(filters[LAYER.travelledLegs], 4)).toEqual([0, 1, 2, 3]);
+    expect(matching(filters[LAYER.pendingLegs], 4)).toEqual([]);
+    expect(matching(filters[LAYER.visitedStops], 5)).toEqual([1, 2, 3, 4]);
+    expect(matching(filters[LAYER.pendingStops], 5)).toEqual([]);
+    expect(matching(filters[LAYER.currentStop], 5)).toEqual([0]);
+    expect(matching(filters[LAYER.label], 5)).toEqual([0]);
   });
 });

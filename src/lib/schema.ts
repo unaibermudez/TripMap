@@ -65,6 +65,8 @@ export const chapterSchema = z
 
 export const tripSchema = z.object({
   title: z.string().min(1),
+  /** Una o dos frases que presentan el viaje en la portada. */
+  summary: z.string().min(1).optional(),
   stops: z.array(stopSchema).min(1),
   chapters: z.array(chapterSchema).min(1),
   legs: z.array(legSchema),

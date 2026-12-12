@@ -36,18 +36,35 @@ const STOP_RADIUS = 4.5;
 const CURRENT_RADIUS = 7.5;
 const HALO_RADIUS = 15;
 
-const byIndex = (operator: '<' | '>' | '>=' | '==', index: number): Filter => [
+const byIndex = (operator: '<' | '>' | '>=' | '==' | '!=', index: number): Filter => [
   operator,
   ['get', 'index'],
   index,
 ];
 
+/** Ningún feature tiene índice negativo: el filtro que no deja pasar nada. */
+const NONE = -1;
+
 /**
  * Filtro de cada capa que depende de la parada actual. Cambiar de parada es
  * aplicar estos filtros, sin volver a cargar datos: el leg `k` está recorrido
  * cuando `k < index`, igual que las paradas visitadas.
+ *
+ * Con `preview` (la portada) el viaje entero se pinta como recorrido, con sus
+ * colores, y solo la parada `index` se marca: es por donde se empieza.
  */
-export function filtersFor(index: number): Record<IndexedLayerId, Filter> {
+export function filtersFor(index: number, preview = false): Record<IndexedLayerId, Filter> {
+  if (preview) {
+    return {
+      [LAYER.pendingLegs]: byIndex('<', NONE),
+      [LAYER.travelledLegs]: byIndex('>', NONE),
+      [LAYER.halo]: byIndex('==', index),
+      [LAYER.visitedStops]: byIndex('!=', index),
+      [LAYER.pendingStops]: byIndex('<', NONE),
+      [LAYER.currentStop]: byIndex('==', index),
+      [LAYER.label]: byIndex('==', index),
+    };
+  }
   return {
     [LAYER.pendingLegs]: byIndex('>=', index),
     [LAYER.travelledLegs]: byIndex('<', index),
@@ -82,9 +99,10 @@ export function tripLayers(
   palette: MapPalette,
   chapterColors: readonly string[],
   currentIndex: number,
+  preview = false,
 ): LayerSpec[] {
   const color = chapterColor(palette, chapterColors);
-  const filters = filtersFor(currentIndex);
+  const filters = filtersFor(currentIndex, preview);
   const lineLayout = { 'line-cap': 'round', 'line-join': 'round' } as const;
 
   return [

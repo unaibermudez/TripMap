@@ -1,4 +1,4 @@
-import { formatShortRange } from '@/lib/dates';
+import { formatShortRange, tripDayCount } from '@/lib/dates';
 import { formatIndex } from '@/lib/format';
 import type { Photo, Stop, Trip } from '@/lib/schema';
 import type { ChapterSegment } from '@/lib/timeline';
@@ -82,4 +82,19 @@ export function photoAlt(photo: Pick<Photo, 'caption'>, stopName: string): strin
 /** "29 abr – 1 may · 6": las fechas del capítulo y cuántas paradas tiene. */
 export function legendDetail({ chapter, stopCount }: ChapterSegment): string {
   return `${formatShortRange(chapter.dateStart, chapter.dateEnd)} · ${stopCount}`;
+}
+
+/** Las cifras de la portada: días, paradas y capítulos, en singular o plural. */
+export function introStats(
+  trip: Pick<Trip, 'stops' | 'chapters'>,
+): { value: number; label: string }[] {
+  const plural = (value: number, one: string, many: string) => ({
+    value,
+    label: value === 1 ? one : many,
+  });
+  return [
+    plural(tripDayCount(trip), 'día', 'días'),
+    plural(trip.stops.length, 'parada', 'paradas'),
+    plural(trip.chapters.length, 'capítulo', 'capítulos'),
+  ];
 }

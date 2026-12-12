@@ -4,6 +4,7 @@ import {
   chipEyebrow,
   galleryCounter,
   galleryLabel,
+  introStats,
   legendDetail,
   minimapLabel,
   photoAlt,
@@ -119,5 +120,25 @@ describe('legendDetail', () => {
     const [norte, sur] = chapterSegments(makeTrip());
     expect(norte && legendDetail(norte)).toBe('29 abr – 1 may · 2');
     expect(sur && legendDetail(sur)).toBe('1 may · 1');
+  });
+});
+
+describe('introStats', () => {
+  it('días, paradas y capítulos del viaje', () => {
+    expect(introStats(makeTrip())).toEqual([
+      { value: 3, label: 'días' },
+      { value: 3, label: 'paradas' },
+      { value: 2, label: 'capítulos' },
+    ]);
+  });
+
+  it('en singular cuando hay uno', () => {
+    const trip = makeTrip();
+    const one = { ...trip, stops: trip.stops.slice(0, 1), chapters: trip.chapters.slice(0, 1) };
+    expect(introStats(one)).toEqual([
+      { value: 1, label: 'día' },
+      { value: 1, label: 'parada' },
+      { value: 1, label: 'capítulo' },
+    ]);
   });
 });
