@@ -43,7 +43,7 @@ export function CollapsedChapter({ segment, side, adjacent }: CollapsedChapterPr
       </span>
 
       <span
-        className="truncate text-[13px] font-semibold max-md:hidden"
+        className="line-clamp-2 text-[13px] leading-[1.25] font-semibold max-md:hidden"
         style={{ color: past ? chapter.color : 'var(--color-secondary-strong)' }}
       >
         {chapter.title}

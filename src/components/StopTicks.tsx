@@ -77,7 +77,7 @@ export function StopTicks({ stops, localIndex, currentName, color }: StopTicksPr
         style={{
           left: currentCenter,
           transform: LABEL_SHIFT[align],
-          maxWidth: `calc(${labelRoom(localIndex, count) * 100}% + ${align === 'center' ? 0 : 8}px)`,
+          maxWidth: `max(11rem, calc(${labelRoom(localIndex, count) * 100}% + ${align === 'center' ? 0 : 8}px))`,
         }}
       >
         {currentName}
