@@ -15,6 +15,7 @@ export const LAYER = {
   pendingLegs: 'trip-legs-pending',
   travelledLegs: 'trip-legs-travelled',
   halo: 'trip-stop-halo',
+  nextRing: 'trip-stop-next',
   visitedStops: 'trip-stops-visited',
   pendingStops: 'trip-stops-pending',
   currentStop: 'trip-stop-current',
@@ -33,6 +34,7 @@ export const STOP_LAYER_IDS: readonly string[] = [
 ];
 
 const STOP_RADIUS = 4.5;
+const NEXT_RING_RADIUS = 9;
 const CURRENT_RADIUS = 7.5;
 const HALO_RADIUS = 15;
 
@@ -59,6 +61,7 @@ export function filtersFor(index: number, preview = false): Record<IndexedLayerI
       [LAYER.pendingLegs]: byIndex('<', NONE),
       [LAYER.travelledLegs]: byIndex('>', NONE),
       [LAYER.halo]: byIndex('==', index),
+      [LAYER.nextRing]: byIndex('<', NONE),
       [LAYER.visitedStops]: byIndex('!=', index),
       [LAYER.pendingStops]: byIndex('<', NONE),
       [LAYER.currentStop]: byIndex('==', index),
@@ -69,6 +72,7 @@ export function filtersFor(index: number, preview = false): Record<IndexedLayerI
     [LAYER.pendingLegs]: byIndex('>=', index),
     [LAYER.travelledLegs]: byIndex('<', index),
     [LAYER.halo]: byIndex('==', index),
+    [LAYER.nextRing]: byIndex('==', index + 1),
     [LAYER.visitedStops]: byIndex('<', index),
     [LAYER.pendingStops]: byIndex('>', index),
     [LAYER.currentStop]: byIndex('==', index),
@@ -90,7 +94,7 @@ function chapterColor(palette: MapPalette, chapterColors: readonly string[]): Co
 
 /**
  * Capas del viaje, de abajo arriba: casing, tramos recorridos, tramos
- * pendientes, halo de la actual, paradas visitadas, pendientes, la actual y su
+ * pendientes, halo de la actual, anillo de la siguiente, paradas visitadas, pendientes, la actual y su
  * nombre. Lo pendiente va sobre lo recorrido para que no desaparezca cuando la
  * ruta vuelve por donde ya pasó. Todo son capas circle, line y symbol sobre las dos sources GeoJSON,
  * nunca marcadores de DOM (§2.5).
@@ -145,6 +149,21 @@ export function tripLayers(
       },
     },
     {
+      // «Por aquí sigues»: un anillo fino, más discreto que el halo de la
+      // actual, alrededor de la parada a la que lleva «Siguiente».
+      id: LAYER.nextRing,
+      type: 'circle',
+      source: SOURCE_STOPS,
+      filter: filters[LAYER.nextRing],
+      paint: {
+        'circle-radius': NEXT_RING_RADIUS,
+        'circle-opacity': 0,
+        'circle-stroke-color': palette.labelText,
+        'circle-stroke-width': 1.5,
+        'circle-stroke-opacity': 0.6,
+      },
+    },
+    {
       id: LAYER.visitedStops,
       type: 'circle',
       source: SOURCE_STOPS,
@@ -166,6 +185,9 @@ export function tripLayers(
         'circle-color': palette.pendingFill,
         'circle-stroke-color': palette.pendingStroke,
         'circle-stroke-width': 2,
+        // Lo que falta por recorrer pesa menos que lo recorrido.
+        'circle-opacity': 0.8,
+        'circle-stroke-opacity': 0.8,
       },
     },
     {

@@ -2,6 +2,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
@@ -65,6 +66,8 @@ export function ChapterTrack({ segment }: ChapterTrackProps) {
     scroller.scrollTo({ left, behavior: tripStore.getState().isScrubbing ? 'auto' : 'smooth' });
   }, [localIndex, stopCount]);
 
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+
   const indexAtClientX = (clientX: number): number => {
     const track = trackRef.current;
     if (track === null) return currentStopIndex;
@@ -85,7 +88,12 @@ export function ChapterTrack({ segment }: ChapterTrackProps) {
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
+      // Con el ratón por encima, sin arrastrar, la pista dice qué parada hay
+      // debajo antes de pulsar.
+      if (event.pointerType === 'mouse') setHoverIndex(indexAtClientX(event.clientX));
+      return;
+    }
     tripStore.getState().goToStop(indexAtClientX(event.clientX));
   };
 
@@ -133,6 +141,7 @@ export function ChapterTrack({ segment }: ChapterTrackProps) {
           style={{ width: stopCount * MIN_SLOT_PX }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
+          onPointerLeave={() => setHoverIndex(null)}
           onPointerUp={onPointerEnd}
           onPointerCancel={onPointerEnd}
         >
@@ -140,6 +149,7 @@ export function ChapterTrack({ segment }: ChapterTrackProps) {
             stops={stops}
             localIndex={localIndex}
             currentName={currentStop.name}
+            hoverLocalIndex={hoverIndex === null ? null : hoverIndex - startIndex}
             color={chapter.color}
           />
         </div>

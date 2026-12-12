@@ -14,6 +14,7 @@ import {
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MapControls } from '@/components/MapControls';
+import { type StopHover, StopTooltip } from '@/components/StopTooltip';
 import { basemapById } from '@/lib/basemap';
 import { cameraMove, type Flight, type Framing } from '@/lib/camera';
 import {
@@ -103,6 +104,7 @@ export function MapView() {
   // Tamaño del contenedor del mapa: decide si la interfaz es la de móvil y
   // cuánto tapan las placas (`cameraPadding`).
   const [size, setSize] = useState<Size | null>(null);
+  const [hover, setHover] = useState<StopHover | null>(null);
 
   const trip = useTripStore((state) => state.trip);
   const currentStopIndex = useTripStore((state) => state.currentStopIndex);
@@ -160,8 +162,13 @@ export function MapView() {
     const onStopEnter = () => {
       map.getCanvas().style.cursor = 'pointer';
     };
+    const onStopMove = (event: MapLayerMouseEvent) => {
+      const index = stopIndexOf(event.features?.[0]?.properties);
+      setHover(index === null ? null : { index, x: event.point.x, y: event.point.y });
+    };
     const onStopLeave = () => {
       map.getCanvas().style.cursor = '';
+      setHover(null);
     };
 
     // Los listeners por capa se registran una sola vez, aunque sus capas todavía
@@ -169,7 +176,10 @@ export function MapView() {
     const stopLayers = [...STOP_LAYER_IDS];
     map.on('click', stopLayers, onStopClick);
     map.on('mouseenter', stopLayers, onStopEnter);
+    map.on('mousemove', stopLayers, onStopMove);
     map.on('mouseleave', stopLayers, onStopLeave);
+    // Si el mapa se mueve, el punto se va de debajo del ratón.
+    map.on('movestart', () => setHover(null));
 
     // `style.load` salta con el primer style y con cada uno que venga después.
     map.on('style.load', () => {
@@ -287,6 +297,7 @@ export function MapView() {
   return (
     <div className="absolute inset-0">
       <div ref={containerRef} className="h-full w-full" />
+      <StopTooltip hover={hover} />
       <MapControls onFocusStop={focusCurrentStop} onShowOverview={showOverview} />
     </div>
   );

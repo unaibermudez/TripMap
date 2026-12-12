@@ -997,6 +997,23 @@ test.describe('portada', () => {
   });
 });
 
+test.describe('pistas al pasar el ratón', () => {
+  test('el raíl dice el nombre de la parada que hay bajo el ratón', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'escritorio', 'el ratón es de escritorio');
+    await openTrip(page);
+    const slider = page.getByRole('slider');
+    const box = await slider.boundingBox();
+    expect(box).not.toBeNull();
+    if (box === null) return;
+
+    // Seis paradas en el primer capítulo: la última ocupa la sexta franja.
+    await page.mouse.move(box.x + box.width * (5.5 / 6), box.y + box.height / 2);
+    await expect(slider.getByText('Camping de Úthlíð')).toBeVisible();
+    await page.mouse.move(box.x + box.width / 2, box.y - 60);
+    await expect(slider.getByText('Aeropuerto de Keflavík')).toBeVisible();
+  });
+});
+
 test.describe('vista general', () => {
   test('«Todo el viaje» cambia la tarjeta por la ficha y la leyenda, y se sale de ella', async ({
     page,
