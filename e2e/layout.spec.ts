@@ -144,7 +144,7 @@ function overlays(page: Page) {
     titulo: page.getByRole('heading', { level: 1 }).locator('..'),
     // La barra de escritorio y la columna de iconos de móvil.
     controles: page.getByRole('group', { name: 'Encuadre del mapa' }).locator('..'),
-    hoja: page.getByRole('button', { name: /el relato$/ }).locator('..'),
+    hoja: page.getByRole('button', { name: /^(Recoger|Desplegar) el relato$/ }).locator('..'),
     // Solo en la vista general de escritorio.
     leyenda: page.getByRole('navigation', { name: 'Capítulos' }),
   };

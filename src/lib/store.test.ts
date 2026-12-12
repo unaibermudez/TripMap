@@ -692,3 +692,24 @@ describe('portada', () => {
     expect(state.isPanelOpen).toBe(false);
   });
 });
+
+describe('pistas de uso', () => {
+  it('abrir la hoja da por vista la pista de deslizar, y solo una vez', () => {
+    const store = makeStore();
+    expect(store.getState().seenHints).toEqual([]);
+    store.getState().togglePanel();
+    expect(store.getState().seenHints).toEqual(['swipe']);
+    store.getState().togglePanel();
+    store.getState().togglePanel();
+    expect(store.getState().seenHints).toEqual(['swipe']);
+  });
+
+  it('dismissHint apunta una pista sin repetirla', () => {
+    const store = makeStore();
+    store.getState().dismissHint('keys');
+    const after = store.getState().seenHints;
+    store.getState().dismissHint('keys');
+    expect(store.getState().seenHints).toBe(after);
+    expect(after).toEqual(['keys']);
+  });
+});

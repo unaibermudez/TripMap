@@ -1,5 +1,6 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { DEFAULT_BASEMAP_ID, type BasemapId } from '@/lib/basemap';
+import type { HintId } from '@/lib/hints';
 import type { Chapter, Photo, Stop, Trip } from '@/lib/schema';
 
 export interface TripState {
@@ -52,9 +53,16 @@ export interface TripState {
   prevPhoto: () => void;
   openGallery: (index?: number) => void;
   closeGallery: () => void;
+  /** Pistas de uso que ya no hace falta enseñar (`@/lib/hints`). */
+  seenHints: readonly HintId[];
+  dismissHint: (id: HintId) => void;
 }
 
 export type TripStore = StoreApi<TripState>;
+
+const withHint = (seen: readonly HintId[], id: HintId): Pick<TripState, 'seenHints'> => ({
+  seenHints: seen.includes(id) ? seen : [...seen, id],
+});
 
 /**
  * El estado central del que leen y en el que escriben mapa, timeline y panel
@@ -63,7 +71,10 @@ export type TripStore = StoreApi<TripState>;
  * Es una factoría en vez de un módulo con estado para poder montar un store
  * limpio por test; la instancia que usa la app está en `@/lib/tripStore`.
  */
-export function createTripStore(trip: Trip, { intro = false }: { intro?: boolean } = {}): TripStore {
+export function createTripStore(
+  trip: Trip,
+  { intro = false, seenHints = [] }: { intro?: boolean; seenHints?: readonly HintId[] } = {},
+): TripStore {
   const lastIndex = trip.stops.length - 1;
 
   const photoCount = (state: TripState): number =>
@@ -86,6 +97,7 @@ export function createTripStore(trip: Trip, { intro = false }: { intro?: boolean
     isOverview: intro,
     hasIntro: intro,
     isIntro: intro,
+    seenHints,
     photoIndex: 0,
     isGalleryOpen: false,
 
@@ -143,7 +155,15 @@ export function createTripStore(trip: Trip, { intro = false }: { intro?: boolean
       if (get().isScrubbing) set({ isScrubbing: false });
     },
 
-    togglePanel: () => set({ isPanelOpen: !get().isPanelOpen }),
+    // Abrir la hoja es justo lo que enseña la pista de deslizar: ya no hace falta.
+    togglePanel: () => {
+      const isPanelOpen = !get().isPanelOpen;
+      set({ isPanelOpen, ...(isPanelOpen ? withHint(get().seenHints, 'swipe') : {}) });
+    },
+
+    dismissHint: (id) => {
+      if (!get().seenHints.includes(id)) set(withHint(get().seenHints, id));
+    },
 
     showOverview: () => {
       const { isOverview, isPanelOpen } = get();
@@ -160,7 +180,7 @@ export function createTripStore(trip: Trip, { intro = false }: { intro?: boolean
       // Lo que pide la ficha de la vista general: volver a la parada con su
       // relato a la vista. En móvil eso es desplegar la hoja; en escritorio la
       // hoja no se mira y basta con salir de la vista general.
-      set({ isOverview: false, isIntro: false, isPanelOpen: true });
+      set({ isOverview: false, isIntro: false, isPanelOpen: true, ...withHint(get().seenHints, 'swipe') });
     },
 
     startTrip: () => {

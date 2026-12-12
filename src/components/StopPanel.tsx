@@ -1,7 +1,9 @@
 import { ChapterStart } from '@/components/ChapterStart';
+import { KeysHint } from '@/components/KeysHint';
 import { Markdown } from '@/components/Markdown';
 import { OverviewChip } from '@/components/OverviewChip';
 import { PhotoStrip } from '@/components/PhotoStrip';
+import { SheetPeek } from '@/components/SheetPeek';
 import { StopHero } from '@/components/StopHero';
 import { StopMeta } from '@/components/StopMeta';
 import { StopNav } from '@/components/StopNav';
@@ -66,7 +68,7 @@ export function StopPanel() {
           isPanelOpen ? 'hidden' : ''
         } ${isOverview ? 'md:block' : 'md:hidden'}`}
       >
-        {isOverview ? <OverviewChip /> : <StopMeta compact />}
+        {isOverview ? <OverviewChip /> : <SheetPeek />}
       </div>
 
       <div
@@ -100,6 +102,7 @@ export function StopPanel() {
         </div>
       </div>
 
+      {!isOverview && <KeysHint />}
       <StopNav className={isOverview ? 'md:hidden' : ''} />
     </aside>
   );
