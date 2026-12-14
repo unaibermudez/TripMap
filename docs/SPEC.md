@@ -749,11 +749,18 @@ Decisiones del despliegue en GitHub Pages.
   ve, pero las de las fotos las escribe el autor a mano en los datos (§4) y no
   pasan por él. Sin el prefijo, en producción darían 404 y el resto del sitio
   funcionaría, que es la peor manera de romperse.
-- **CI ejecuta `typecheck` y los tests antes de construir.** Son las dos
+- **CI ejecuta `typecheck`, el linter y los tests antes de construir.** Son las
   condiciones de tarea terminada del proyecto; si no pasan, no se publica.
-- **Playwright no va en CI.** Necesita navegador y descarga el basemap de un CDN
-  en cada pasada: es verificación visual para cuando se toca el layout, no una
-  puerta de despliegue.
+- ~~**Playwright no va en CI.**~~ Revisado el 2026-12-14: con el rediseño
+  Basalto el e2e pasó de 4 a 17 tests por dispositivo y el layout es lo que
+  más se rompe. Corre en su propio workflow (`e2e.yml`) en cada PR y en cada
+  push a `main`, pero **no es puerta de despliegue**: descarga el basemap de
+  un CDN en cada pasada y un fallo de red no debe dejar el sitio sin publicar.
+- **Linter: Biome, solo `lint` y con las reglas recomendadas** (2026-12-14). El
+  formateador está apagado para no reescribir el repo entero. Donde una regla
+  choca con una decisión deliberada (claves por posición para conservar el
+  foco, `div role="group"` en vez de `fieldset`), se silencia en esa línea con
+  `biome-ignore` y el motivo, no en la configuración.
 
 ### 3.10 La galería es un `<dialog>` nativo que sigue al store
 

@@ -98,6 +98,7 @@ export function StopNav({ className = '' }: StopNavProps) {
             <span className={PRIMARY_NAME}>{next.name}</span>
           </span>
           <span className="flex items-center gap-2.5">
+            {/* biome-ignore lint/a11y/noAriaHiddenOnFocusable: un kbd no recibe el foco; la tecla ya la anuncia el nombre del botón. */}
             <kbd
               aria-hidden="true"
               className="hidden rounded-[3px] border border-basalt/35 px-1.5 py-px font-mono text-xs leading-none md:inline"

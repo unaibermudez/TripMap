@@ -18,10 +18,11 @@ Las tareas futuras (fuera del plan de slices, ya completado) se anotan en
 
 ```
 npm run typecheck
+npm run lint
 npm run test
 ```
 
-Las dos tienen que pasar. Después, resumir brevemente lo hecho y **parar**. No
+Las tres tienen que pasar. Después, resumir brevemente lo hecho y **parar**. No
 se empieza el siguiente slice hasta que el autor lo pida. **No hacer commits
 salvo petición expresa.**
 
@@ -36,6 +37,7 @@ salvo petición expresa.**
 | `npm run test:watch` | Vitest en watch |
 | `npm run test:e2e` | Playwright: layout en escritorio y móvil. Reconstruye y sirve en el 4322; deja las capturas en `e2e/screenshots` |
 | `npm run typecheck` | `astro check` + `tsc --noEmit` |
+| `npm run lint` | Biome, solo el linter (el formateador está apagado) |
 | `npm run roads` | Genera `src/data/generated/road-routes.json`: pide a OSRM la ruta real de los legs en coche/bus que aún no la tengan |
 | `npm run photos` | Redimensiona a 1600px, convierte a webp y calcula `width`/`height`: de `photos-src/<viaje>/` (no versionada) a `public/photos/<viaje>/` |
 

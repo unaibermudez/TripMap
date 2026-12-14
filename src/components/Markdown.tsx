@@ -11,6 +11,7 @@ export function Markdown({ body }: { body: string }) {
   return (
     <div className="flex flex-col gap-3 text-[15px] leading-[1.6] text-pretty text-body md:leading-[1.65]">
       {paragraphs.map((spans, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: los párrafos salen de un texto fijo y nunca se reordenan.
         <p key={index}>{spans.map(renderSpan)}</p>
       ))}
     </div>

@@ -29,9 +29,10 @@ jobs:
 
       - run: npm ci
 
-      # Las dos condiciones de "tarea terminada" del proyecto. Si fallan, no se
+      # Las condiciones de "tarea terminada" del proyecto. Si fallan, no se
       # despliega.
       - run: npm run typecheck
+      - run: npm run lint
       - run: npm run test
 
       - run: npm run build

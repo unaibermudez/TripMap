@@ -11,6 +11,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "typecheck": "astro check && tsc --noEmit",
+    "lint": "biome lint",
     "roads": "node --experimental-strip-types scripts/generate-road-routes.ts",
     "photos": "node --experimental-strip-types scripts/process-photos.ts"
   },
@@ -29,6 +30,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.10",
+    "@biomejs/biome": "2.6.11",
     "@playwright/test": "^1.62.1",
     "@tailwindcss/vite": "^4.3.3",
     "@testing-library/dom": "^10.4.1",
