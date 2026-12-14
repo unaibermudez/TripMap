@@ -9,6 +9,7 @@ export function BasemapSwitcher() {
   const basemapId = useTripStore((state) => state.basemapId);
 
   return (
+    // biome-ignore lint/a11y/useSemanticElements: un fieldset trae borde, relleno y min-width propios; el grupo solo necesita su nombre.
     <div role="group" aria-label="Tipo de mapa" className="flex items-stretch border-l border-hairline px-1.5">
       {BASEMAP_LIST.map((basemap) => {
         const active = basemap.id === basemapId;

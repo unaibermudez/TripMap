@@ -22,6 +22,7 @@ export function GalleryThumbs() {
         const isActive = index === photoIndex;
         return (
           <button
+            // biome-ignore lint/suspicious/noArrayIndexKey: por posición, como PhotoStrip, para que el foco sobreviva al cambio de parada.
             key={index}
             type="button"
             aria-label={photoLabel('Foto', index, photo)}

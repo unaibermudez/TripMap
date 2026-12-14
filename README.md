@@ -52,6 +52,7 @@ mismas URLs que GitHub Pages.
 | `npm run test:watch` | Vitest en watch |
 | `npm run test:e2e` | Playwright: layout en escritorio y móvil, con capturas en `e2e/screenshots` |
 | `npm run typecheck` | `astro check` + `tsc --noEmit` |
+| `npm run lint` | Biome, solo el linter |
 | `npm run roads` | Genera la ruta real por carretera de los tramos en coche o bus que aún no la tengan |
 | `npm run photos` | Redimensiona las fotos de `photos-src/` y las deja en webp en `public/photos/` |
 
@@ -101,10 +102,11 @@ para que la parada no caiga bajo una placa— está en
 
 ## Despliegue
 
-Cada push a `main` dispara el workflow de GitHub Actions, que pasa `typecheck` y
-los tests antes de construir y publicar en GitHub Pages. Los tests de Playwright
-no van en CI: necesitan navegador y descargan el basemap de un CDN en cada
-pasada. Se ejecutan en local antes de tocar el layout.
+Cada push a `main` dispara el workflow de GitHub Actions, que pasa `typecheck`,
+el linter y los tests antes de construir y publicar en GitHub Pages. Los tests de
+Playwright corren en otro workflow, en cada PR y en cada push a `main`, sin
+bloquear la publicación: descargan el basemap de un CDN y un fallo de red no
+debe dejar el sitio sin desplegar.
 
 ## Atribución
 

@@ -1,0 +1,42 @@
+name: E2E
+
+# Playwright va en su propio workflow y no bloquea el despliegue: descarga el
+# basemap de un CDN en cada pasada y un fallo de red no debe dejar el sitio sin
+# publicar. Avisa de un layout roto en el PR o justo después del push.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
+      # Con un fallo, las trazas y las capturas para verlo sin repetirlo en local.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-output
+          path: |
+            e2e/.output
+            e2e/screenshots
+          if-no-files-found: ignore

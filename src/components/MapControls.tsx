@@ -66,6 +66,7 @@ export function MapControls({ onFocusStop, onShowOverview }: MapControlsProps) {
           isOverview ? 'text-secondary-strong' : 'text-ui'
         }`}
       >
+        {/* biome-ignore lint/a11y/useSemanticElements: un fieldset trae borde, relleno y min-width propios; el grupo solo necesita su nombre. */}
         <div role="group" aria-label={FRAMING_GROUP} className="flex items-stretch">
           <button
             type="button"
@@ -95,6 +96,7 @@ export function MapControls({ onFocusStop, onShowOverview }: MapControlsProps) {
       </div>
 
       <div className="plate absolute top-[var(--m-margin)] right-[var(--m-margin)] flex flex-col divide-y divide-hairline md:hidden">
+        {/* biome-ignore lint/a11y/useSemanticElements: ver el grupo de escritorio. */}
         <div
           role="group"
           aria-label={FRAMING_GROUP}

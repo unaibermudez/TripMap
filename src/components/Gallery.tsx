@@ -164,6 +164,7 @@ function GalleryContent() {
         >
           <CloseIcon />
           <span className="sr-only gallery-wide:not-sr-only">Volver al mapa</span>
+          {/* biome-ignore lint/a11y/noAriaHiddenOnFocusable: un kbd no recibe el foco; la tecla ya la anuncia el nombre del botón. */}
           <kbd
             aria-hidden="true"
             className="hidden rounded-[2px] border border-white/16 px-[5px] py-0.5 font-mono text-[10px] text-muted gallery-wide:inline"

@@ -21,6 +21,7 @@ export function PhotoStrip() {
           <button
             // Por posición y no por foto: al cambiar de parada los botones se
             // reutilizan y el que tenía el foco lo conserva.
+            // biome-ignore lint/suspicious/noArrayIndexKey: ver el comentario anterior.
             key={index}
             type="button"
             aria-label={photoLabel('Ver foto', index, photo)}

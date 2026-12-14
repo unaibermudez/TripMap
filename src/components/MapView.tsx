@@ -51,6 +51,17 @@ const FLY_DURATION_MS = 1500;
  * `overviewMaxZoom` (un viaje corto no debe quedar más cerca que una parada).
  * `fitBounds` suma su padding al de la cámara: se le pasa la diferencia.
  */
+/** Vuela y apunta el destino, para que el efecto de la cámara no repita el vuelo. */
+function flyToStop(
+  map: MapLibreMap,
+  flight: { current: Flight | null },
+  target: Flight,
+  padding?: Padding,
+): void {
+  map.flyTo({ ...target, ...(padding === undefined ? {} : { padding }), duration: FLY_DURATION_MS });
+  flight.current = target;
+}
+
 function fitTrip(
   map: MapLibreMap,
   bounds: LngLatBounds,
@@ -247,7 +258,7 @@ export function MapView() {
         fitTrip(map, bounds, padding, size.width, move.animate);
         return;
       case 'fly':
-        flyToStop(map, { center: move.center, zoom: move.zoom }, padding);
+        flyToStop(map, flight, { center: move.center, zoom: move.zoom }, padding);
         return;
       case 'jump':
         map.jumpTo({ center: move.center, zoom: move.zoom, padding });
@@ -258,10 +269,6 @@ export function MapView() {
     }
   }, [isStyleReady, size, currentStopIndex, isOverview, isPanelOpen, isIntro, trip, bounds]);
 
-  const flyToStop = (map: MapLibreMap, target: Flight, padding?: Padding) => {
-    map.flyTo({ ...target, ...(padding === undefined ? {} : { padding }), duration: FLY_DURATION_MS });
-    flight.current = target;
-  };
 
   // «Parada actual» saca de la vista general; si ya se está en la parada, vuelve
   // a ella por si el usuario ha desplazado el mapa. «Todo el viaje», igual al
@@ -275,7 +282,7 @@ export function MapView() {
     const map = mapRef.current;
     const stop = trip.stops[state.currentStopIndex];
     if (map === null || stop === undefined || size === null) return;
-    flyToStop(map, { center: stop.coords, zoom: focusZoom(size.width) });
+    flyToStop(map, flight, { center: stop.coords, zoom: focusZoom(size.width) });
   };
 
   const showOverview = () => {

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import type { z } from 'zod';
 import { tripSchema, type Stop, type Trip } from '@/lib/schema';
 
 export class TripDataError extends Error {

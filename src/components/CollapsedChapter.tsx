@@ -58,6 +58,7 @@ export function CollapsedChapter({ segment, side, adjacent }: CollapsedChapterPr
       <span aria-hidden="true" className="flex gap-[5px] overflow-hidden max-md:hidden">
         {Array.from({ length: stopCount }, (_, index) => (
           <span
+            // biome-ignore lint/suspicious/noArrayIndexKey: puntos idénticos sin identidad propia, solo cuentan paradas.
             key={index}
             className="size-1.5 shrink-0 rounded-full"
             style={{ backgroundColor: past ? chapter.color : 'rgba(244, 247, 248, 0.35)' }}
